@@ -18,6 +18,8 @@ export class ApiError extends Error {
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
+  /** File uploads. The browser must set its own multipart boundary. */
+  formData?: FormData;
   signal?: AbortSignal;
 }
 
@@ -32,9 +34,11 @@ export function setCsrfToken(token: string | null): void {
  * lives server-side, so there is no token for the client to hold.
  */
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, signal } = options;
+  const { method = 'GET', body, formData, signal } = options;
 
   const headers: Record<string, string> = { Accept: 'application/json' };
+  // Content-Type is deliberately omitted for FormData so the browser can add
+  // the multipart boundary; setting it by hand produces an unparseable body.
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (csrfToken && method !== 'GET') headers['X-CSRF-Token'] = csrfToken;
 
@@ -42,7 +46,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     method,
     headers,
     credentials: 'include',
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: formData ?? (body === undefined ? undefined : JSON.stringify(body)),
     signal,
   });
 

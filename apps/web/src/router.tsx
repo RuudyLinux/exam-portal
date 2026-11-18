@@ -1,38 +1,94 @@
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
+
 import { PlaceholderPage } from './components/PlaceholderPage';
+import { RequireAuth } from './components/RequireAuth';
+import { ADMIN_NAV, DashboardLayout, STAFF_NAV, STUDENT_NAV } from './layouts/DashboardLayout';
+import { AdminLoginPage, StaffLoginPage, StudentLoginPage } from './features/auth/LoginPage';
+import { ChangePasswordPage } from './features/auth/ChangePasswordPage';
+import { AdminDashboard } from './features/admin/dashboard/AdminDashboard';
+import { StudentsPage } from './features/admin/students/StudentsPage';
+import { StaffPage } from './features/admin/staff/StaffPage';
+import { AcademicsPage } from './features/admin/academics/AcademicsPage';
+import { StaffDashboard } from './features/staff/StaffDashboard';
+import { StudentDashboard } from './features/student/StudentDashboard';
 
 /*
- * Four separate route trees (docs/01 §4). The exam runner is lazy-loaded so a
- * student machine never downloads the admin bundle, and so its layout can
- * diverge completely from the dashboard shell.
+ * Four route trees (docs/01 §4). The exam runner is lazy-loaded into its own
+ * chunk so a student machine never downloads the admin bundle, and so its
+ * layout can diverge completely from the dashboard shell.
  *
- * These guards are UX only. Authorization is enforced server-side by the guard
- * chain — see docs/03 "Hard invariants".
+ * Every guard here is a usability control. Authorization lives in the API.
  */
 const ExamRunner = lazy(() => import('./features/exam-runner/ExamRunner'));
+
+const soon = (title: string, phase: string) => <PlaceholderPage title={title} phase={phase} />;
 
 const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/student/login" replace /> },
 
-  // ── Authentication: one entry point per role ──────────────────────────
+  { path: '/admin/login', element: <AdminLoginPage /> },
+  { path: '/staff/login', element: <StaffLoginPage /> },
+  { path: '/student/login', element: <StudentLoginPage /> },
+  { path: '/change-password', element: <ChangePasswordPage /> },
+
   {
-    path: '/admin/login',
-    element: <PlaceholderPage title="Administrator Sign In" phase="Phase 1" />,
+    path: '/admin',
+    element: (
+      <RequireAuth role="ADMIN">
+        <DashboardLayout title="Administrator" nav={ADMIN_NAV} />
+      </RequireAuth>
+    ),
+    children: [
+      { index: true, element: <AdminDashboard /> },
+      { path: 'students', element: <StudentsPage /> },
+      { path: 'staff', element: <StaffPage /> },
+      { path: 'academics', element: <AcademicsPage /> },
+      { path: 'questions', element: soon('Question Bank', 'Phase 2') },
+      { path: 'exams', element: soon('Examinations', 'Phase 3') },
+      { path: 'monitoring', element: soon('Live Monitoring', 'Phase 7') },
+      { path: 'results', element: soon('Results', 'Phase 5') },
+      { path: 'security', element: soon('Security Events', 'Phase 7') },
+      { path: 'system', element: soon('System', 'Phase 6') },
+    ],
   },
-  { path: '/staff/login', element: <PlaceholderPage title="Staff Sign In" phase="Phase 1" /> },
-  { path: '/student/login', element: <PlaceholderPage title="Student Sign In" phase="Phase 1" /> },
 
-  // ── Role shells ───────────────────────────────────────────────────────
-  { path: '/admin/*', element: <PlaceholderPage title="Administrator" phase="Phase 1" /> },
-  { path: '/staff/*', element: <PlaceholderPage title="Staff" phase="Phase 1" /> },
-  { path: '/student/*', element: <PlaceholderPage title="Student" phase="Phase 1" /> },
+  {
+    path: '/staff',
+    element: (
+      <RequireAuth role="STAFF">
+        <DashboardLayout title="Staff" nav={STAFF_NAV} />
+      </RequireAuth>
+    ),
+    children: [
+      { index: true, element: <StaffDashboard /> },
+      { path: 'students', element: <StudentsPage /> },
+      { path: 'questions', element: soon('Question Bank', 'Phase 2') },
+      { path: 'exams', element: soon('Examinations', 'Phase 3') },
+      { path: 'monitoring', element: soon('Live Monitoring', 'Phase 7') },
+      { path: 'results', element: soon('Results', 'Phase 5') },
+    ],
+  },
 
-  // ── Exam runner: separate tree, separate chunk, separate visual language ──
+  {
+    path: '/student',
+    element: (
+      <RequireAuth role="STUDENT">
+        <DashboardLayout title="Student" nav={STUDENT_NAV} />
+      </RequireAuth>
+    ),
+    children: [
+      { index: true, element: <StudentDashboard /> },
+      { path: 'exams', element: soon('My Examinations', 'Phase 4') },
+      { path: 'results', element: soon('My Results', 'Phase 5') },
+      { path: 'profile', element: soon('Profile', 'Phase 2') },
+    ],
+  },
+
   {
     path: '/exam/*',
     element: (
-      <Suspense fallback={<div className="p-8 text-[var(--color-ink-muted)]">Loading…</div>}>
+      <Suspense fallback={<div className="text-ink-muted p-8">Loading…</div>}>
         <ExamRunner />
       </Suspense>
     ),
