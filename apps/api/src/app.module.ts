@@ -8,6 +8,9 @@ import { DatabaseModule } from './database/database.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { RbacModule } from './modules/rbac/rbac.module';
 import { SecurityEventsModule } from './modules/security-events/security-events.module';
+import { AcademicsModule } from './modules/academics/academics.module';
+import { StaffModule } from './modules/staff/staff.module';
+import { StudentsModule } from './modules/students/students.module';
 import { HealthModule } from './modules/health/health.module';
 
 import { SessionGuard } from './common/guards/session.guard';
@@ -28,6 +31,9 @@ import { AuditInterceptor } from './common/interceptors/audit.interceptor';
     RbacModule,
     SecurityEventsModule,
     AuthModule,
+    AcademicsModule,
+    StaffModule,
+    StudentsModule,
     HealthModule,
   ],
   providers: [

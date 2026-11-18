@@ -15,8 +15,12 @@ import { PrismaService } from '../../database/prisma.service';
 export class ScopeService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Batch ids a staff member supervises. */
-  private async staffBatchIds(userId: bigint): Promise<number[]> {
+  /**
+   * Batch ids a staff member supervises. Public because list endpoints need it
+   * to build a WHERE clause — ScopeGuard only covers routes with an id param,
+   * and an unscoped list query would leak rows the guard never sees.
+   */
+  async assignedBatchIds(userId: bigint): Promise<number[]> {
     const rows = await this.prisma.staffBatchAssignment.findMany({
       where: { staff: { userId } },
       select: { batchId: true },
@@ -25,7 +29,7 @@ export class ScopeService {
   }
 
   /** Subject ids a staff member teaches. */
-  private async staffSubjectIds(userId: bigint): Promise<number[]> {
+  async assignedSubjectIds(userId: bigint): Promise<number[]> {
     const rows = await this.prisma.staffSubjectAssignment.findMany({
       where: { staff: { userId } },
       select: { subjectId: true },
@@ -34,11 +38,11 @@ export class ScopeService {
   }
 
   async staffCanAccessSubject(userId: bigint, subjectId: number): Promise<boolean> {
-    return (await this.staffSubjectIds(userId)).includes(subjectId);
+    return (await this.assignedSubjectIds(userId)).includes(subjectId);
   }
 
   async staffCanAccessBatch(userId: bigint, batchId: number): Promise<boolean> {
-    return (await this.staffBatchIds(userId)).includes(batchId);
+    return (await this.assignedBatchIds(userId)).includes(batchId);
   }
 
   /** A staff member reaches a student only through an assigned batch. */
@@ -72,7 +76,7 @@ export class ScopeService {
     if (!exam) return false;
     if (exam.createdBy.id === userId) return true;
 
-    const batchIds = await this.staffBatchIds(userId);
+    const batchIds = await this.assignedBatchIds(userId);
     if (batchIds.length === 0) return false;
 
     const overlap = await this.prisma.examEligibleStudent.findFirst({
