@@ -1,0 +1,16 @@
+# Normalize to LF in the repository. Checkouts on Windows stay LF too:
+# these files are copied into Linux containers, where a CRLF shell script or
+# entrypoint fails with an unreadable "not found" error.
+* text=auto eol=lf
+
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.woff binary
+*.woff2 binary
+
+pnpm-lock.yaml -diff linguist-generated
+apps/api/prisma/migrations/** linguist-generated

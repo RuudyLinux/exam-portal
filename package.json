@@ -1,0 +1,38 @@
+{
+  "name": "exam-portal",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "dev": "pnpm -r --parallel dev",
+    "dev:api": "pnpm --filter @exam/api dev",
+    "dev:web": "pnpm --filter @exam/web dev",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,yml,yaml,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,yml,yaml,css}\"",
+    "test": "pnpm -r test",
+    "test:e2e": "pnpm --filter @exam/web test:e2e",
+    "db:generate": "pnpm --filter @exam/api db:generate",
+    "db:migrate": "pnpm --filter @exam/api db:migrate",
+    "db:deploy": "pnpm --filter @exam/api db:deploy",
+    "db:seed": "pnpm --filter @exam/api db:seed",
+    "db:studio": "pnpm --filter @exam/api db:studio",
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "eslint": "^9.17.0",
+    "eslint-config-prettier": "^9.1.0",
+    "globals": "^15.14.0",
+    "prettier": "^3.4.2",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.19.0"
+  }
+}

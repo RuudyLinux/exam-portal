@@ -1,0 +1,773 @@
+// Exam Portal — database schema.
+// Mirrors docs/02-database.md. Anything Prisma cannot express (partial unique
+// indexes, append-only grants) lives in migrations/*/custom.sql; see prisma/README.md.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [citext]
+}
+
+// ─────────────────────────────── enums ──────────────────────────────────────
+
+enum UserRole {
+  ADMIN
+  STAFF
+  STUDENT
+
+  @@map("user_role")
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+
+  @@map("user_status")
+}
+
+enum QuestionType {
+  SINGLE_CORRECT
+  MULTI_CORRECT
+
+  @@map("question_type")
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+
+  @@map("difficulty")
+}
+
+enum QuestionStatus {
+  DRAFT
+  ACTIVE
+  RETIRED
+
+  @@map("question_status")
+}
+
+enum ExamType {
+  FULL_LENGTH
+  SUBJECT_WISE
+  CHAPTER_WISE
+  PRACTICE
+  MOCK
+
+  @@map("exam_type")
+}
+
+enum ExamStatus {
+  DRAFT
+  PUBLISHED
+  LIVE
+  CLOSED
+  CANCELLED
+
+  @@map("exam_status")
+}
+
+enum ResultVisibility {
+  IMMEDIATE
+  AFTER_WINDOW
+  MANUAL
+  HIDDEN
+
+  @@map("result_visibility")
+}
+
+enum SessionStatus {
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_SUBMITTED
+  TERMINATED
+  ABANDONED
+
+  @@map("session_status")
+}
+
+enum ResponseState {
+  NOT_VISITED
+  NOT_ANSWERED
+  ANSWERED
+  MARKED
+  ANSWERED_MARKED
+
+  @@map("response_state")
+}
+
+enum AssignmentTarget {
+  STUDENT
+  BATCH
+  CLASS
+
+  @@map("assignment_target")
+}
+
+enum EventSeverity {
+  INFO
+  WARNING
+  CRITICAL
+
+  @@map("event_severity")
+}
+
+enum MultiCorrectPolicy {
+  ALL_OR_NOTHING
+  PARTIAL_CREDIT
+
+  @@map("multi_correct_policy")
+}
+
+// ──────────────────────── identity & authorization ──────────────────────────
+
+model User {
+  id                 BigInt     @id @default(autoincrement())
+  username           String     @unique @db.Citext
+  email              String?    @unique @db.Citext
+  passwordHash       String     @map("password_hash")
+  role               UserRole
+  fullName           String     @map("full_name")
+  phone              String?
+  status             UserStatus @default(ACTIVE)
+  mustChangePassword Boolean    @default(false) @map("must_change_password")
+  failedAttempts     Int        @default(0) @db.SmallInt @map("failed_attempts")
+  lockedUntil        DateTime?  @map("locked_until") @db.Timestamptz
+  lastLoginAt        DateTime?  @map("last_login_at") @db.Timestamptz
+  createdById        BigInt?    @map("created_by")
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt          DateTime?  @map("deleted_at") @db.Timestamptz
+
+  createdBy       User?            @relation("UserCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdUsers    User[]           @relation("UserCreatedBy")
+  student         Student?
+  staffProfile    StaffProfile?
+  permissions     UserPermission[] @relation("UserPermissionHolder")
+  grantedToOthers UserPermission[] @relation("UserPermissionGrantor")
+  authSessions    AuthSession[]
+  auditLogs       AuditLog[]
+  importJobs      ImportJob[]
+
+  questionsCreated  Question[]       @relation("QuestionCreatedBy")
+  questionsReviewed Question[]       @relation("QuestionReviewedBy")
+  examsCreated      Exam[]           @relation("ExamCreatedBy")
+  examsPublished    Exam[]           @relation("ExamPublishedBy")
+  sessionsSubmitted ExamSession[]    @relation("SessionSubmittedBy")
+  eventsReviewed    SecurityEvent[]  @relation("SecurityEventReviewer")
+  settingsUpdated   SystemSetting[]
+  backupsCreated    Backup[]
+
+  @@index([role, status])
+  @@map("users")
+}
+
+model Role {
+  id          Int              @id @default(autoincrement())
+  code        UserRole         @unique
+  label       String
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id               Int     @id @default(autoincrement())
+  code             String  @unique
+  module           String
+  label            String
+  grantableToStaff Boolean @default(true) @map("grantable_to_staff")
+
+  roles RolePermission[]
+  users UserPermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       Int @map("role_id")
+  permissionId Int @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+/// Per-staff overrides on top of the STAFF role baseline. granted=false is an
+/// explicit revoke, which is why this is not a simple join table.
+model UserPermission {
+  userId       BigInt   @map("user_id")
+  permissionId Int      @map("permission_id")
+  granted      Boolean  @default(true)
+  grantedById  BigInt?  @map("granted_by")
+  grantedAt    DateTime @default(now()) @map("granted_at") @db.Timestamptz
+
+  user       User       @relation("UserPermissionHolder", fields: [userId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  grantedBy  User?      @relation("UserPermissionGrantor", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@id([userId, permissionId])
+  @@map("user_permissions")
+}
+
+/// Server-side auth sessions. The cookie carries only `sid`; revoking a row
+/// kills the session immediately, which JWTs cannot do (docs/01 §1).
+model AuthSession {
+  sid        String    @id
+  userId     BigInt    @map("user_id")
+  ipAddress  String?   @map("ip_address") @db.VarChar(45)
+  userAgent  String?   @map("user_agent")
+  isSeb      Boolean   @default(false) @map("is_seb")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("auth_sessions")
+}
+
+// ───────────────────────────── academics ────────────────────────────────────
+
+model Class {
+  id           Int      @id @default(autoincrement())
+  name         String
+  academicYear String   @map("academic_year")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  batches  Batch[]
+  students Student[]
+
+  @@unique([name, academicYear])
+  @@map("classes")
+}
+
+model Batch {
+  id      Int    @id @default(autoincrement())
+  classId Int    @map("class_id")
+  name    String
+
+  class       Class                  @relation(fields: [classId], references: [id], onDelete: Restrict)
+  students    Student[]
+  staffAssignments StaffBatchAssignment[]
+
+  @@unique([classId, name])
+  @@map("batches")
+}
+
+model Subject {
+  id       Int     @id @default(autoincrement())
+  code     String  @unique
+  name     String
+  isActive Boolean @default(true) @map("is_active")
+
+  chapters         Chapter[]
+  questions        Question[]
+  blueprintRules   ExamBlueprintRule[]
+  staffAssignments StaffSubjectAssignment[]
+  resultBreakdowns ResultSubjectBreakdown[]
+
+  @@map("subjects")
+}
+
+model Chapter {
+  id        Int    @id @default(autoincrement())
+  subjectId Int    @map("subject_id")
+  name      String
+  sortOrder Int    @default(0) @map("sort_order")
+
+  subject        Subject             @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topics         Topic[]
+  questions      Question[]
+  blueprintRules ExamBlueprintRule[]
+
+  @@unique([subjectId, name])
+  @@map("chapters")
+}
+
+model Topic {
+  id        Int    @id @default(autoincrement())
+  chapterId Int    @map("chapter_id")
+  name      String
+
+  chapter   Chapter    @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  questions Question[]
+
+  @@unique([chapterId, name])
+  @@map("topics")
+}
+
+model Student {
+  id            BigInt  @id @default(autoincrement())
+  userId        BigInt  @unique @map("user_id")
+  studentCode   String  @unique @map("student_code")
+  rollNo        String? @map("roll_no")
+  classId       Int?    @map("class_id")
+  batchId       Int?    @map("batch_id")
+  admissionYear Int?    @map("admission_year")
+  photoPath     String? @map("photo_path")
+
+  user            User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class           Class?                 @relation(fields: [classId], references: [id], onDelete: SetNull)
+  batch           Batch?                 @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  eligibleExams   ExamEligibleStudent[]
+  papers          ExamPaper[]
+  sessions        ExamSession[]
+  results         ExamResult[]
+  securityEvents  SecurityEvent[]
+
+  @@index([batchId])
+  @@index([classId])
+  @@map("students")
+}
+
+model StaffProfile {
+  id           BigInt  @id @default(autoincrement())
+  userId       BigInt  @unique @map("user_id")
+  employeeCode String  @unique @map("employee_code")
+  department   String?
+  designation  String?
+
+  user               User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectAssignments StaffSubjectAssignment[]
+  batchAssignments   StaffBatchAssignment[]
+
+  @@map("staff_profiles")
+}
+
+model StaffSubjectAssignment {
+  staffId   BigInt @map("staff_id")
+  subjectId Int    @map("subject_id")
+
+  staff   StaffProfile @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  subject Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@id([staffId, subjectId])
+  @@map("staff_subject_assignments")
+}
+
+model StaffBatchAssignment {
+  staffId BigInt @map("staff_id")
+  batchId Int    @map("batch_id")
+
+  staff StaffProfile @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  batch Batch        @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@id([staffId, batchId])
+  @@map("staff_batch_assignments")
+}
+
+// ──────────────────────────── question bank ─────────────────────────────────
+
+model Question {
+  id                   BigInt         @id @default(autoincrement())
+  subjectId            Int            @map("subject_id")
+  chapterId            Int?           @map("chapter_id")
+  topicId              Int?           @map("topic_id")
+  type                 QuestionType   @default(SINGLE_CORRECT)
+  difficulty           Difficulty     @default(MEDIUM)
+  body                 String
+  imagePath            String?        @map("image_path")
+  explanation          String?
+  defaultMarks         Decimal        @default(4) @map("default_marks") @db.Decimal(6, 2)
+  /// Stored positive, subtracted at scoring time.
+  defaultNegativeMarks Decimal        @default(1) @map("default_negative_marks") @db.Decimal(6, 2)
+  status               QuestionStatus @default(DRAFT)
+  version              Int            @default(1)
+  createdById          BigInt         @map("created_by")
+  reviewedById         BigInt?        @map("reviewed_by")
+  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt            DateTime?      @map("deleted_at") @db.Timestamptz
+
+  subject        Subject               @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  chapter        Chapter?              @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  topic          Topic?                @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  createdBy      User                  @relation("QuestionCreatedBy", fields: [createdById], references: [id])
+  reviewedBy     User?                 @relation("QuestionReviewedBy", fields: [reviewedById], references: [id])
+  options        QuestionOption[]
+  paperQuestions ExamPaperQuestion[]
+
+  @@index([subjectId, chapterId, difficulty, status])
+  @@map("questions")
+}
+
+model QuestionOption {
+  id         BigInt  @id @default(autoincrement())
+  questionId BigInt  @map("question_id")
+  body       String
+  imagePath  String? @map("image_path")
+  /// The answer key. Never serialized to a student before release — see docs/04 §4.
+  isCorrect  Boolean @default(false) @map("is_correct")
+  sortOrder  Int     @db.SmallInt @map("sort_order")
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+  @@map("question_options")
+}
+
+// ───────────────────────── exams & configuration ────────────────────────────
+
+model Exam {
+  id                   BigInt             @id @default(autoincrement())
+  name                 String
+  description          String?
+  type                 ExamType           @default(FULL_LENGTH)
+  instructions         String?
+  durationMinutes      Int                @map("duration_minutes")
+  windowStart          DateTime           @map("window_start") @db.Timestamptz
+  windowEnd            DateTime           @map("window_end") @db.Timestamptz
+  maxAttempts          Int                @default(1) @db.SmallInt @map("max_attempts")
+  totalQuestions       Int                @map("total_questions")
+  totalMarks           Decimal            @map("total_marks") @db.Decimal(8, 2)
+  passMarks            Decimal            @default(0) @map("pass_marks") @db.Decimal(8, 2)
+  defaultMarks         Decimal            @default(4) @map("default_marks") @db.Decimal(6, 2)
+  defaultNegativeMarks Decimal            @default(1) @map("default_negative_marks") @db.Decimal(6, 2)
+  multiCorrectPolicy   MultiCorrectPolicy @default(ALL_OR_NOTHING) @map("multi_correct_policy")
+  randomizeQuestions   Boolean            @default(true) @map("randomize_questions")
+  randomizeOptions     Boolean            @default(true) @map("randomize_options")
+  allowBackNavigation  Boolean            @default(true) @map("allow_back_navigation")
+  resultVisibility     ResultVisibility   @default(MANUAL) @map("result_visibility")
+  resultsPublishedAt   DateTime?          @map("results_published_at") @db.Timestamptz
+  showCorrectAnswers   Boolean            @default(false) @map("show_correct_answers")
+  requireSeb           Boolean            @default(true) @map("require_seb")
+  sebConfigKey         String?            @map("seb_config_key")
+  sebBrowserExamKeys   String[]           @default([]) @map("seb_browser_exam_keys")
+  status               ExamStatus         @default(DRAFT)
+  createdById          BigInt             @map("created_by")
+  publishedById        BigInt?            @map("published_by")
+  publishedAt          DateTime?          @map("published_at") @db.Timestamptz
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  createdBy        User                  @relation("ExamCreatedBy", fields: [createdById], references: [id])
+  publishedBy      User?                 @relation("ExamPublishedBy", fields: [publishedById], references: [id])
+  blueprintRules   ExamBlueprintRule[]
+  assignments      ExamAssignment[]
+  eligibleStudents ExamEligibleStudent[]
+  papers           ExamPaper[]
+  sessions         ExamSession[]
+  results          ExamResult[]
+  securityEvents   SecurityEvent[]
+
+  @@index([status, windowStart, windowEnd])
+  @@map("exams")
+}
+
+/// How a paper is composed. The randomizer draws `questionCount` per rule.
+model ExamBlueprintRule {
+  id               BigInt      @id @default(autoincrement())
+  examId           BigInt      @map("exam_id")
+  subjectId        Int         @map("subject_id")
+  /// null = any chapter within the subject
+  chapterId        Int?        @map("chapter_id")
+  /// null = any difficulty
+  difficulty       Difficulty?
+  questionCount    Int         @map("question_count")
+  marksOverride    Decimal?    @map("marks_override") @db.Decimal(6, 2)
+  negativeOverride Decimal?    @map("negative_override") @db.Decimal(6, 2)
+  sortOrder        Int         @default(0) @map("sort_order")
+
+  exam    Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  subject Subject  @relation(fields: [subjectId], references: [id])
+  chapter Chapter? @relation(fields: [chapterId], references: [id])
+
+  @@index([examId])
+  @@map("exam_blueprint_rules")
+}
+
+model ExamAssignment {
+  id         BigInt           @id @default(autoincrement())
+  examId     BigInt           @map("exam_id")
+  targetType AssignmentTarget @map("target_type")
+  targetId   BigInt           @map("target_id")
+
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, targetType, targetId])
+  @@map("exam_assignments")
+}
+
+/// Resolved from assignments at publish time so eligibility is one indexed lookup.
+model ExamEligibleStudent {
+  examId    BigInt @map("exam_id")
+  studentId BigInt @map("student_id")
+
+  exam    Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([examId, studentId])
+  @@index([studentId])
+  @@map("exam_eligible_students")
+}
+
+// ───────────────── generated papers — the immutability core ─────────────────
+
+model ExamPaper {
+  id          BigInt   @id @default(autoincrement())
+  examId      BigInt   @map("exam_id")
+  studentId   BigInt   @map("student_id")
+  attemptNo   Int      @default(1) @db.SmallInt @map("attempt_no")
+  /// Kept for reproducibility and forensics only; the paper itself is materialized.
+  seed        BigInt
+  totalMarks  Decimal  @map("total_marks") @db.Decimal(8, 2)
+  generatedAt DateTime @default(now()) @map("generated_at") @db.Timestamptz
+
+  exam      Exam                @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student   Student             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  questions ExamPaperQuestion[]
+  session   ExamSession?
+
+  @@unique([examId, studentId, attemptNo])
+  @@map("exam_papers")
+}
+
+model ExamPaperQuestion {
+  id         BigInt   @id @default(autoincrement())
+  paperId    BigInt   @map("paper_id")
+  /// 1..n — the question number this student sees.
+  position   Int
+  questionId BigInt   @map("question_id")
+  /// Frozen at generation. Editing the source question must not re-score an old paper.
+  marks          Decimal @db.Decimal(6, 2)
+  negativeMarks  Decimal @map("negative_marks") @db.Decimal(6, 2)
+  /// question_options.id in this student's order.
+  optionOrder    BigInt[] @map("option_order")
+  /// Body, options, type and subject exactly as generated.
+  snapshot       Json
+
+  paper     ExamPaper         @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  question  Question          @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  responses StudentResponse[]
+  events    ResponseEvent[]
+
+  @@unique([paperId, position])
+  @@unique([paperId, questionId])
+  @@index([paperId, position])
+  @@map("exam_paper_questions")
+}
+
+// ───────────────────────── sessions & responses ─────────────────────────────
+
+model ExamSession {
+  id                 BigInt        @id @default(autoincrement())
+  examId             BigInt        @map("exam_id")
+  studentId          BigInt        @map("student_id")
+  paperId            BigInt        @unique @map("paper_id")
+  attemptNo          Int           @default(1) @db.SmallInt @map("attempt_no")
+  status             SessionStatus @default(IN_PROGRESS)
+  startedAt          DateTime      @default(now()) @map("started_at") @db.Timestamptz
+  /// min(startedAt + duration, exam.windowEnd). The only clock authority.
+  endsAt             DateTime      @map("ends_at") @db.Timestamptz
+  extraTimeMinutes   Int           @default(0) @map("extra_time_minutes")
+  submittedAt        DateTime?     @map("submitted_at") @db.Timestamptz
+  /// null = submitted by the student; set = force-submitted by staff/admin.
+  submittedById      BigInt?       @map("submitted_by")
+  ipAddress          String?       @map("ip_address") @db.VarChar(45)
+  machineLabel       String?       @map("machine_label")
+  userAgent          String?       @map("user_agent")
+  sebVerified        Boolean       @default(false) @map("seb_verified")
+  lastHeartbeatAt    DateTime?     @map("last_heartbeat_at") @db.Timestamptz
+  securityEventCount Int           @default(0) @map("security_event_count")
+
+  exam           Exam              @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student        Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  paper          ExamPaper         @relation(fields: [paperId], references: [id], onDelete: Restrict)
+  submittedBy    User?             @relation("SessionSubmittedBy", fields: [submittedById], references: [id])
+  responses      StudentResponse[]
+  responseEvents ResponseEvent[]
+  securityEvents SecurityEvent[]
+  result         ExamResult?
+
+  @@unique([examId, studentId, attemptNo])
+  @@index([status, endsAt])
+  @@index([examId, status])
+  @@map("exam_sessions")
+}
+
+model StudentResponse {
+  id                BigInt        @id @default(autoincrement())
+  sessionId         BigInt        @map("session_id")
+  paperQuestionId   BigInt        @map("paper_question_id")
+  selectedOptionIds BigInt[]      @default([]) @map("selected_option_ids")
+  state             ResponseState @default(NOT_VISITED)
+  /// Client-supplied monotonic counter; a stale write is rejected with 409.
+  revision          Int           @default(0)
+  timeSpentMs       Int           @default(0) @map("time_spent_ms")
+  firstViewedAt     DateTime?     @map("first_viewed_at") @db.Timestamptz
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  session       ExamSession       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  paperQuestion ExamPaperQuestion @relation(fields: [paperQuestionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, paperQuestionId])
+  @@index([sessionId])
+  @@map("student_responses")
+}
+
+/// Append-only. Reconstructs exactly what a student did and when.
+model ResponseEvent {
+  id              BigInt    @id @default(autoincrement())
+  sessionId       BigInt    @map("session_id")
+  paperQuestionId BigInt?   @map("paper_question_id")
+  action          String
+  payload         Json?
+  clientTs        DateTime? @map("client_ts") @db.Timestamptz
+  serverTs        DateTime  @default(now()) @map("server_ts") @db.Timestamptz
+
+  session       ExamSession        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  paperQuestion ExamPaperQuestion? @relation(fields: [paperQuestionId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, serverTs])
+  @@map("response_events")
+}
+
+// ──────────────────────────────── results ───────────────────────────────────
+
+model ExamResult {
+  id               BigInt   @id @default(autoincrement())
+  sessionId        BigInt   @unique @map("session_id")
+  examId           BigInt   @map("exam_id")
+  studentId        BigInt   @map("student_id")
+  correctCount     Int      @map("correct_count")
+  incorrectCount   Int      @map("incorrect_count")
+  unansweredCount  Int      @map("unanswered_count")
+  marksObtained    Decimal  @map("marks_obtained") @db.Decimal(8, 2)
+  maxMarks         Decimal  @map("max_marks") @db.Decimal(8, 2)
+  percentage       Decimal  @db.Decimal(5, 2)
+  passed           Boolean
+  rank             Int?
+  percentile       Decimal? @db.Decimal(5, 2)
+  timeTakenSec     Int?     @map("time_taken_sec")
+  /// Which scoring build produced this — makes a re-evaluation auditable.
+  evaluatorVersion String   @map("evaluator_version")
+  evaluatedAt      DateTime @default(now()) @map("evaluated_at") @db.Timestamptz
+
+  session   ExamSession              @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exam      Exam                     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student   Student                  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  breakdown ResultSubjectBreakdown[]
+
+  @@index([examId, marksObtained(sort: Desc)])
+  @@index([studentId, evaluatedAt(sort: Desc)])
+  @@map("exam_results")
+}
+
+model ResultSubjectBreakdown {
+  resultId        BigInt  @map("result_id")
+  subjectId       Int     @map("subject_id")
+  correctCount    Int     @map("correct_count")
+  incorrectCount  Int     @map("incorrect_count")
+  unansweredCount Int     @map("unanswered_count")
+  marksObtained   Decimal @map("marks_obtained") @db.Decimal(8, 2)
+  maxMarks        Decimal @map("max_marks") @db.Decimal(8, 2)
+
+  result  ExamResult @relation(fields: [resultId], references: [id], onDelete: Cascade)
+  subject Subject    @relation(fields: [subjectId], references: [id])
+
+  @@id([resultId, subjectId])
+  @@map("result_subject_breakdown")
+}
+
+// ──────────────────────── security, audit, system ───────────────────────────
+
+/// Append-only. Evidence for human review — never an automatic verdict (docs/04 §1).
+model SecurityEvent {
+  id            BigInt        @id @default(autoincrement())
+  sessionId     BigInt?       @map("session_id")
+  studentId     BigInt?       @map("student_id")
+  examId        BigInt?       @map("exam_id")
+  type          String
+  severity      EventSeverity @default(INFO)
+  details       Json?
+  clientTs      DateTime?     @map("client_ts") @db.Timestamptz
+  serverTs      DateTime      @default(now()) @map("server_ts") @db.Timestamptz
+  reviewedById  BigInt?       @map("reviewed_by")
+  reviewedAt    DateTime?     @map("reviewed_at") @db.Timestamptz
+  reviewNote    String?       @map("review_note")
+  reviewOutcome String?       @map("review_outcome")
+
+  session    ExamSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student    Student?     @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  exam       Exam?        @relation(fields: [examId], references: [id], onDelete: Cascade)
+  reviewedBy User?        @relation("SecurityEventReviewer", fields: [reviewedById], references: [id])
+
+  @@index([sessionId, serverTs(sort: Desc)])
+  @@index([examId, severity])
+  @@map("security_events")
+}
+
+/// Append-only. Written by AuditInterceptor for every mutating request.
+model AuditLog {
+  id          BigInt    @id @default(autoincrement())
+  actorUserId BigInt?   @map("actor_user_id")
+  actorRole   UserRole? @map("actor_role")
+  action      String
+  entityType  String    @map("entity_type")
+  entityId    String?   @map("entity_id")
+  before      Json?
+  after       Json?
+  ipAddress   String?   @map("ip_address") @db.VarChar(45)
+  userAgent   String?   @map("user_agent")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt(sort: Desc)])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+model SystemSetting {
+  key         String   @id
+  value       Json
+  updatedById BigInt?  @map("updated_by")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("system_settings")
+}
+
+model ImportJob {
+  id          BigInt   @id @default(autoincrement())
+  type        String
+  fileName    String   @map("file_name")
+  status      String
+  totalRows   Int      @default(0) @map("total_rows")
+  succeeded   Int      @default(0)
+  failed      Int      @default(0)
+  errors      Json?
+  createdById BigInt   @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  createdBy User @relation(fields: [createdById], references: [id])
+
+  @@map("import_jobs")
+}
+
+model Backup {
+  id          BigInt   @id @default(autoincrement())
+  path        String
+  sizeBytes   BigInt?  @map("size_bytes")
+  kind        String
+  createdById BigInt?  @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@map("backups")
+}

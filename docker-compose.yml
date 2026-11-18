@@ -1,0 +1,61 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-exam_portal}
+      POSTGRES_USER: ${POSTGRES_USER:-exam_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backups:/backups
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-exam_app} -d ${POSTGRES_DB:-exam_portal}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # Deliberately no `ports:` — the database is never reachable from the LAN.
+    command: >
+      postgres
+      -c fsync=on
+      -c synchronous_commit=on
+      -c max_connections=200
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      API_PORT: 4000
+      SERVER_BIND_IP: 0.0.0.0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-exam_app}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-exam_portal}?schema=public
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is required}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+      PUBLIC_PORT: ${PUBLIC_PORT:-3000}
+    volumes:
+      - ./uploads:/app/uploads
+      - ./backups:/backups
+    # No `ports:` — only nginx talks to the API.
+
+  web:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - '${PUBLIC_PORT:-3000}:80'
+    volumes:
+      - ./apps/web/dist:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./uploads:/var/www/uploads:ro
+
+volumes:
+  pgdata:
