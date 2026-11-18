@@ -8,6 +8,8 @@ import { RolesGuard } from './roles.guard';
 import { PermissionsGuard } from './permissions.guard';
 import { ScopeGuard } from './scope.guard';
 import { IS_PUBLIC_KEY, PERMISSIONS_KEY, ROLES_KEY, SCOPE_KEY } from '../decorators';
+import { SESSION_COOKIE, type SessionService } from '../../modules/auth/session.service';
+import type { ScopeService } from '../../modules/rbac/scope.service';
 
 const user = (over: Partial<AuthenticatedUser> = {}): AuthenticatedUser => ({
   id: '1',
@@ -35,18 +37,39 @@ function ctx(req: Record<string, unknown>, meta: Record<string, unknown> = {}): 
 const reflector = new Reflector();
 
 describe('SessionGuard', () => {
-  const guard = new SessionGuard(reflector);
+  /** Resolves exactly one token; anything else is an unknown/revoked session. */
+  const sessions = {
+    resolve: (token: string) =>
+      Promise.resolve(token === 'good' ? { sid: 'hashed', user: user() } : null),
+  } as unknown as SessionService;
 
-  it('lets a @Public route through unauthenticated', () => {
-    expect(guard.canActivate(ctx({}, { [IS_PUBLIC_KEY]: true }))).toBe(true);
+  const guard = new SessionGuard(reflector, sessions);
+
+  it('lets a @Public route through unauthenticated', async () => {
+    await expect(guard.canActivate(ctx({}, { [IS_PUBLIC_KEY]: true }))).resolves.toBe(true);
   });
 
-  it('rejects an unauthenticated request to a protected route', () => {
-    expect(() => guard.canActivate(ctx({}))).toThrow(/Authentication required/);
+  it('rejects an unauthenticated request to a protected route', async () => {
+    await expect(guard.canActivate(ctx({}))).rejects.toThrow(/Authentication required/);
   });
 
-  it('allows an authenticated request', () => {
-    expect(guard.canActivate(ctx({ user: user() }))).toBe(true);
+  it('attaches the user and session id from a valid cookie', async () => {
+    const req: Record<string, unknown> = { signedCookies: { [SESSION_COOKIE]: 'good' } };
+    await expect(guard.canActivate(ctx(req))).resolves.toBe(true);
+    expect((req.user as AuthenticatedUser).username).toBe('u');
+    expect(req.sessionId).toBe('hashed');
+    expect(req.sessionToken).toBe('good');
+  });
+
+  it('rejects a revoked or expired cookie as if it were absent', async () => {
+    const req = { signedCookies: { [SESSION_COOKIE]: 'revoked' } };
+    await expect(guard.canActivate(ctx(req))).rejects.toThrow(/Authentication required/);
+  });
+
+  it('resolves the session even on a public route, so login sees an existing one', async () => {
+    const req: Record<string, unknown> = { signedCookies: { [SESSION_COOKIE]: 'good' } };
+    await guard.canActivate(ctx(req, { [IS_PUBLIC_KEY]: true }));
+    expect(req.user).toBeDefined();
   });
 });
 
@@ -114,25 +137,51 @@ describe('PermissionsGuard', () => {
 });
 
 describe('ScopeGuard', () => {
-  const guard = new ScopeGuard(reflector);
+  /** Staff are assigned batch 7 and nothing else. */
+  const scope = {
+    check: (_kind: string, _role: string, _userId: bigint, resourceId: string) =>
+      Promise.resolve(resourceId === '7'),
+  } as unknown as ScopeService;
 
-  it('ignores routes with no scope declared', () => {
-    expect(guard.canActivate(ctx({ user: user() }))).toBe(true);
+  const guard = new ScopeGuard(reflector, scope);
+  const batchScope = { [SCOPE_KEY]: { kind: 'batch', param: 'id' } };
+
+  it('ignores routes with no scope declared', async () => {
+    await expect(guard.canActivate(ctx({ user: user() }))).resolves.toBe(true);
   });
 
-  it('leaves Admin unscoped', () => {
-    expect(
-      guard.canActivate(
-        ctx({ user: user({ role: 'ADMIN' }) }, { [SCOPE_KEY]: { kind: 'batch', param: 'id' } }),
-      ),
-    ).toBe(true);
+  it('leaves Admin unscoped, without consulting assignments', async () => {
+    await expect(
+      guard.canActivate(ctx({ user: user({ role: 'ADMIN' }), params: { id: '99' } }, batchScope)),
+    ).resolves.toBe(true);
   });
 
-  it('denies staff on a scoped route until assignments are implemented', () => {
-    expect(() =>
+  it('allows staff on a batch they are assigned to', async () => {
+    await expect(
+      guard.canActivate(ctx({ user: user({ role: 'STAFF' }), params: { id: '7' } }, batchScope)),
+    ).resolves.toBe(true);
+  });
+
+  it('denies staff on a batch they are not assigned to', async () => {
+    await expect(
+      guard.canActivate(ctx({ user: user({ role: 'STAFF' }), params: { id: '8' } }, batchScope)),
+    ).rejects.toThrow();
+  });
+
+  it('fails closed when the scoped route has no id parameter', async () => {
+    await expect(
+      guard.canActivate(ctx({ user: user({ role: 'STAFF' }), params: {} }, batchScope)),
+    ).rejects.toThrow();
+  });
+
+  it('denies a student reaching another student via a scoped route', async () => {
+    await expect(
       guard.canActivate(
-        ctx({ user: user({ role: 'STAFF' }) }, { [SCOPE_KEY]: { kind: 'batch', param: 'id' } }),
+        ctx(
+          { user: user({ role: 'STUDENT' }), params: { id: '8' } },
+          { [SCOPE_KEY]: { kind: 'student', param: 'id' } },
+        ),
       ),
-    ).toThrow();
+    ).rejects.toThrow();
   });
 });
