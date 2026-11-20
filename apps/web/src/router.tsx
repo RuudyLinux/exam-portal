@@ -15,6 +15,9 @@ import { ExamsPage } from './features/exams/ExamsPage';
 import { ExamEditorPage } from './features/exams/ExamEditorPage';
 import { ExamDetailPage } from './features/exams/ExamDetailPage';
 import { StaffDashboard } from './features/staff/StaffDashboard';
+import { StudentExamsPage } from './features/student/StudentExamsPage';
+import { ExamInstructionsPage } from './features/student/ExamInstructionsPage';
+import { SubmissionPage } from './features/student/SubmissionPage';
 import { StudentDashboard } from './features/student/StudentDashboard';
 
 /*
@@ -89,18 +92,22 @@ const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <StudentDashboard /> },
-      { path: 'exams', element: soon('My Examinations', 'Phase 4') },
+      { path: 'exams', element: <StudentExamsPage /> },
+      { path: 'exams/:id', element: <ExamInstructionsPage /> },
+      { path: 'submissions/:sessionId', element: <SubmissionPage /> },
       { path: 'results', element: soon('My Results', 'Phase 5') },
       { path: 'profile', element: soon('Profile', 'Phase 2') },
     ],
   },
 
   {
-    path: '/exam/*',
+    path: '/exam/:sessionId',
     element: (
-      <Suspense fallback={<div className="text-ink-muted p-8">Loading…</div>}>
-        <ExamRunner />
-      </Suspense>
+      <RequireAuth role="STUDENT">
+        <Suspense fallback={<div className="text-ink-muted p-8">Loading…</div>}>
+          <ExamRunner />
+        </Suspense>
+      </RequireAuth>
     ),
   },
 

@@ -6,9 +6,9 @@ test('the app boots and lands on the student sign-in route', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'Student Sign In' })).toBeVisible();
 });
 
-test('the exam runner loads from its own chunk and does not use the dashboard shell', async ({
+test('the exam runner is behind sign-in and sends a signed-out visitor to the student login', async ({
   page,
 }) => {
-  await page.goto('/exam/');
-  await expect(page.getByRole('heading', { name: 'Examination interface' })).toBeVisible();
+  await page.goto('/exam/1');
+  await expect(page).toHaveURL(/\/student\/login/);
 });

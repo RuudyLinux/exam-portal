@@ -1,4 +1,8 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { Alert, Card, CardHeader, PageHeader } from '../../components/ui';
+import { studentExams } from '../../lib/endpoints';
+import { ExamCard } from './StudentExamsPage';
 import { useSession } from '../auth/useAuth';
 
 /**
@@ -8,6 +12,14 @@ import { useSession } from '../auth/useAuth';
  */
 export function StudentDashboard() {
   const { user } = useSession();
+  const exams = useQuery({
+    queryKey: ['student-exams'],
+    queryFn: studentExams.list,
+    refetchInterval: 30_000,
+  });
+  const upcoming = (exams.data ?? []).filter(
+    (e) => e.phase !== 'COMPLETED' && e.phase !== 'MISSED',
+  );
 
   return (
     <>
@@ -16,11 +28,25 @@ export function StudentDashboard() {
       <div className="flex flex-col gap-5">
         <Card>
           <CardHeader title="Upcoming examinations" />
-          <div className="p-5">
-            <Alert tone="info">
-              You have no examinations assigned yet. When one is scheduled it will appear here with
-              its date, duration and instructions.
-            </Alert>
+          {upcoming.length > 0 ? (
+            <ul className="divide-border divide-y">
+              {upcoming.map((e) => (
+                <ExamCard key={e.examId} exam={e} />
+              ))}
+            </ul>
+          ) : (
+            <div className="p-5">
+              <Alert tone="info">
+                {exams.isLoading
+                  ? 'Loading…'
+                  : 'You have no examinations assigned yet. When one is scheduled it will appear here with its date, duration and instructions.'}
+              </Alert>
+            </div>
+          )}
+          <div className="border-border border-t px-5 py-3 text-sm">
+            <Link className="text-brand underline" to="/student/exams">
+              All my examinations
+            </Link>
           </div>
         </Card>
 

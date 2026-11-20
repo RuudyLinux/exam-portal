@@ -13,7 +13,8 @@ FROM deps AS build
 COPY tsconfig.base.json ./
 COPY packages/shared ./packages/shared
 COPY apps/api ./apps/api
-RUN pnpm --filter @exam/api db:generate \
+RUN pnpm --filter @exam/shared build \
+ && pnpm --filter @exam/api db:generate \
  && pnpm --filter @exam/api build
 
 FROM base AS runtime

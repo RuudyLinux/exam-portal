@@ -1,5 +1,11 @@
 import type {
   AuthenticatedUser,
+  SaveResponseInput,
+  SessionClock,
+  SessionStatusValue,
+  SessionSummary,
+  SessionView,
+  StudentResponseState,
   ImportPreview,
   LoginInput,
   Paginated,
@@ -7,6 +13,7 @@ import type {
   UserRole,
 } from '@exam/shared';
 import { apiFetch } from './api';
+import type { SaveOutcome } from '../features/exam-runner/queue';
 
 const LOGIN_PATH: Record<UserRole, string> = {
   ADMIN: '/auth/admin/login',
@@ -367,3 +374,69 @@ export const exams = {
 };
 
 export const allChapters = () => apiFetch<ChapterRow[]>('/chapters');
+
+// ── student exam runtime ────────────────────────────────────────────────────
+
+export interface StudentExamRow {
+  examId: string;
+  name: string;
+  type: string;
+  durationMinutes: number;
+  totalQuestions: number;
+  totalMarks: number;
+  windowStart: string;
+  windowEnd: string;
+  maxAttempts: number;
+  attemptsUsed: number;
+  attemptsLeft: number;
+  phase: 'UPCOMING' | 'AVAILABLE' | 'IN_PROGRESS' | 'COMPLETED' | 'MISSED';
+  activeSessionId: string | null;
+  lastSessionId: string | null;
+  resultsReleased: boolean;
+}
+
+export interface ExamInstructions extends StudentExamRow {
+  instructions: string | null;
+  marking: { correct: number; incorrect: number; multiCorrectPolicy: string };
+  allowBackNavigation: boolean;
+  requireSeb: boolean;
+}
+
+export const studentExams = {
+  list: () => apiFetch<StudentExamRow[]>('/student/exams'),
+  instructions: (examId: string) =>
+    apiFetch<ExamInstructions>(`/student/exams/${examId}/instructions`),
+};
+
+export const examSession = {
+  start: (examId: string) =>
+    apiFetch<{ sessionId: string; resumed: boolean }>('/exam-session/start', {
+      method: 'POST',
+      body: { examId },
+    }),
+  view: (id: string, signal?: AbortSignal) =>
+    apiFetch<SessionView>(`/exam-session/${id}`, { signal }),
+  clock: (id: string) =>
+    apiFetch<SessionClock & { status: SessionStatusValue }>(`/exam-session/${id}/clock`),
+  bulk: (id: string, responses: SaveResponseInput[]) =>
+    apiFetch<{ results: (SaveOutcome & { current?: StudentResponseState })[] }>(
+      `/exam-session/${id}/response/bulk`,
+      { method: 'POST', body: { responses } },
+    ),
+  heartbeat: (id: string, counts: { answered: number; unanswered: number; marked: number }) =>
+    apiFetch<SessionClock & { status: SessionStatusValue }>(`/exam-session/${id}/heartbeat`, {
+      method: 'POST',
+      body: counts,
+    }),
+  event: (id: string, type: string, details?: Record<string, unknown>) =>
+    apiFetch<void>(`/exam-session/${id}/security-event`, {
+      method: 'POST',
+      body: { type, clientTs: new Date().toISOString(), details },
+    }),
+  submit: (id: string) =>
+    apiFetch<SessionSummary>(`/exam-session/${id}/submit`, {
+      method: 'POST',
+      body: { confirm: true },
+    }),
+  summary: (id: string) => apiFetch<SessionSummary>(`/exam-session/${id}/summary`),
+};
