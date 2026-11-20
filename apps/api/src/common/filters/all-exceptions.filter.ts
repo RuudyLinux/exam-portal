@@ -45,6 +45,28 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return;
     }
 
+    // Errors raised by the body parser before any route runs (a body that is too
+    // large, JSON that does not parse) are the client's mistake, not ours. They
+    // carry a 4xx status and a message safe to show.
+    const parsed = exception as { status?: unknown; type?: unknown; expose?: unknown };
+    if (
+      typeof parsed.status === 'number' &&
+      parsed.status >= 400 &&
+      parsed.status < 500 &&
+      parsed.expose === true
+    ) {
+      const tooLarge = parsed.status === HttpStatus.PAYLOAD_TOO_LARGE;
+      res.status(parsed.status).json({
+        error: {
+          code: ERROR_CODES.VALIDATION_FAILED,
+          message: tooLarge
+            ? 'The request is too large.'
+            : 'The request could not be read. Check that it is valid.',
+        },
+      } satisfies ApiErrorBody);
+      return;
+    }
+
     const correlationId = randomUUID();
     this.logger.error(
       `[${correlationId}] ${exception instanceof Error ? exception.message : String(exception)}`,

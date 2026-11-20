@@ -146,9 +146,11 @@ describe.skipIf(!enabled)('exams: blueprint, assignment, publish and papers (liv
       where: { username: { startsWith: `${tag}_s` } },
       data: { status: 'INACTIVE', deletedAt: new Date() },
     });
-    await prisma.student.deleteMany({ where: { id: { in: studentIds } } });
-    await prisma.batch.deleteMany({ where: { id: batchId } });
-    await prisma.class.deleteMany({ where: { id: classId } });
+    // Recorded evidence pins a student (and so their batch and class) for good, so
+    // these removals may legitimately be refused. The users are already retired.
+    await prisma.student.deleteMany({ where: { id: { in: studentIds } } }).catch(() => undefined);
+    await prisma.batch.deleteMany({ where: { id: batchId } }).catch(() => undefined);
+    await prisma.class.deleteMany({ where: { id: classId } }).catch(() => undefined);
     await prisma.chapter.deleteMany({ where: { subjectId: { in: [subjectId, otherSubjectId] } } });
     await prisma.subject.deleteMany({ where: { id: { in: [subjectId, otherSubjectId] } } });
     await live.close();

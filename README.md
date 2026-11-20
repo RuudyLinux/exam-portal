@@ -18,6 +18,7 @@ is a placeholder. See [docs/05-roadmap.md](docs/05-roadmap.md) for what lands wh
 | [docs/04-security.md](docs/04-security.md)                       | Safe Exam Browser integration, browser monitoring, protocol/session security, threat model, pre-exam checklist                             |
 | [docs/05-roadmap.md](docs/05-roadmap.md)                         | Nine phases with completion gates, sequencing rules, open decisions                                                                        |
 | [docs/analytics.md](docs/analytics.md)                           | Definitions and hand-runnable SQL for every analytics figure; how background exports work                                                  |
+| [docs/06-hardening.md](docs/06-hardening.md)                     | Penetration pass, race and load test results, power-loss drill, residual risks, what real hardware must still verify                       |
 
 ## Stack
 

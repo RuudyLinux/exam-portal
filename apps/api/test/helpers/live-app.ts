@@ -3,7 +3,6 @@
 import 'reflect-metadata';
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
-import cookieParser from 'cookie-parser';
 import argon2 from 'argon2';
 import { createHmac } from 'node:crypto';
 
@@ -14,7 +13,7 @@ import {
   SESSION_COOKIE,
   SessionService,
 } from '../../src/modules/auth/session.service';
-import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.filter';
+import { configureApp } from '../../src/app.setup';
 
 (BigInt.prototype as unknown as { toJSON(): string }).toJSON = function (this: bigint) {
   return this.toString();
@@ -54,9 +53,11 @@ export interface LiveApp {
 export async function startLiveApp(): Promise<LiveApp> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication();
-  app.use(cookieParser(process.env.SESSION_SECRET));
-  app.setGlobalPrefix('api/v1');
-  app.useGlobalFilters(new AllExceptionsFilter());
+  // The same headers, cookies and proxy trust the server runs with.
+  configureApp(app, {
+    sessionSecret: process.env.SESSION_SECRET!,
+    corsOrigin: 'http://localhost:3000',
+  });
   await app.listen(0, '127.0.0.1');
 
   const base = (await app.getUrl()).replace('[::1]', 'localhost');

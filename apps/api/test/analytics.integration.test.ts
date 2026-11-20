@@ -501,6 +501,12 @@ describe.skipIf(!enabled)('analytics reproduce by hand (live API)', () => {
 
   describe('the overview', () => {
     it('counts what exists and trends recent exams', async () => {
+      // The trend lists the ten most recent windows. Other suites leave exams behind
+      // in a shared database, so this exam is made the most recent before looking.
+      await live.prisma.exam.update({
+        where: { id: BigInt(examId) },
+        data: { windowStart: new Date(Date.now() + 3_600_000) },
+      });
       const o = (await get('admin', '/analytics/overview')).json;
       expect(o.students).toBeGreaterThanOrEqual(7);
       expect(o.exams.LIVE ?? 0).toBeGreaterThanOrEqual(1);
