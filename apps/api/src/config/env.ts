@@ -25,6 +25,11 @@ const envSchema = z.object({
 
   UPLOAD_DIR: z.string().default('./uploads'),
   BACKUP_DIR: z.string().default('./backups'),
+  /** Days a nightly backup is kept. Manual, pre-exam and pre-restore backups are never pruned automatically. */
+  BACKUP_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(14),
+  /** pg_dump / pg_restore, when they are not on PATH. Must be the same major version as the server, or newer. */
+  PG_DUMP_PATH: z.string().default('pg_dump'),
+  PG_RESTORE_PATH: z.string().default('pg_restore'),
 });
 
 export type Env = z.infer<typeof envSchema>;

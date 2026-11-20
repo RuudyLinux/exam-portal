@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma, type ExamSession } from '@prisma/client';
 import {
   ERROR_CODES,
@@ -16,10 +16,13 @@ import {
 } from '@exam/shared';
 
 import { PrismaService } from '../../database/prisma.service';
+import { ENV } from '../../config/config.module';
+import type { Env } from '../../config/env';
 import { AppException } from '../../common/errors/app-exception';
 import { PapersService, type QuestionSnapshot } from '../exams/papers.service';
 import { EvaluationService } from './evaluation.service';
 import { RankingService } from './ranking.service';
+import { BackupService } from '../system/backup.service';
 import { serializePaperForStudent } from './paper.serializer';
 
 const MAX_EVENTS_PER_SESSION = 500;
@@ -62,7 +65,26 @@ export class ExamSessionService {
     private readonly papers: PapersService,
     private readonly evaluation: EvaluationService,
     private readonly ranking: RankingService,
+    private readonly backups: BackupService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
+
+  private readonly logger = new Logger(ExamSessionService.name);
+
+  /**
+   * A backup of the moment before an exam goes live, so a bad exam day can be
+   * rolled back to it. Never allowed to block or fail an exam: if it cannot be
+   * taken the problem is logged loudly and the exam carries on. Not taken under
+   * test, where every exam would otherwise trigger a database dump.
+   */
+  private async preExamBackup(examId: bigint): Promise<void> {
+    if (this.env.NODE_ENV === 'test') return;
+    try {
+      await this.backups.createPreExam(examId);
+    } catch (err) {
+      this.logger.error(`Pre-exam backup for exam ${examId} failed`, err as Error);
+    }
+  }
 
   // ── identity and time ─────────────────────────────────────────────────────
 
@@ -118,7 +140,8 @@ export class ExamSessionService {
     });
     if (stale) await this.settleIfExpired(stale);
 
-    return this.prisma.$transaction(
+    let wentLive = false;
+    const started = await this.prisma.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT id FROM students WHERE id = ${studentId} FOR UPDATE`;
 
@@ -225,12 +248,17 @@ export class ExamSessionService {
 
         if (exam.status === 'PUBLISHED') {
           await tx.exam.update({ where: { id: examId }, data: { status: 'LIVE' } });
+          wentLive = true;
         }
 
         return { sessionId: session.id.toString(), resumed: false };
       },
       { timeout: 30_000, maxWait: 15_000 },
     );
+
+    // The first student in has already been started; the backup runs beside them.
+    if (wentLive) void this.preExamBackup(examId);
+    return started;
   }
 
   // ── reading a session ─────────────────────────────────────────────────────
@@ -603,10 +631,18 @@ export class ExamSessionService {
   /** PUBLISHED to LIVE when the window opens, LIVE to CLOSED once it has ended and nobody is still sitting. */
   async advanceExamLifecycle(): Promise<void> {
     const now = new Date();
-    await this.prisma.exam.updateMany({
+    const opening = await this.prisma.exam.findMany({
       where: { status: 'PUBLISHED', windowStart: { lte: now } },
-      data: { status: 'LIVE' },
+      select: { id: true },
     });
+    for (const e of opening) {
+      // Backup first, then open: this is the clean point to roll back to.
+      await this.preExamBackup(e.id);
+      await this.prisma.exam.updateMany({
+        where: { id: e.id, status: 'PUBLISHED' },
+        data: { status: 'LIVE' },
+      });
+    }
     const ended = await this.prisma.exam.findMany({
       where: { status: 'LIVE', windowEnd: { lte: now } },
       select: { id: true },
