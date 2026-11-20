@@ -12,3 +12,4 @@ export * from './engine/rng.js';
 export * from './engine/blueprint.js';
 export * from './engine/paper.js';
 export * from './engine/scoring.js';
+export * from './schemas/exam.schema.js';

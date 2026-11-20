@@ -453,6 +453,8 @@ model Exam {
   createdById          BigInt             @map("created_by")
   publishedById        BigInt?            @map("published_by")
   publishedAt          DateTime?          @map("published_at") @db.Timestamptz
+  cancelReason         String?            @map("cancel_reason")
+  cancelledAt          DateTime?          @map("cancelled_at") @db.Timestamptz
   createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -631,8 +633,8 @@ model ResponseEvent {
   clientTs        DateTime? @map("client_ts") @db.Timestamptz
   serverTs        DateTime  @default(now()) @map("server_ts") @db.Timestamptz
 
-  session       ExamSession        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  paperQuestion ExamPaperQuestion? @relation(fields: [paperQuestionId], references: [id], onDelete: SetNull)
+  session       ExamSession        @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  paperQuestion ExamPaperQuestion? @relation(fields: [paperQuestionId], references: [id], onDelete: Restrict)
 
   @@index([sessionId, serverTs])
   @@map("response_events")
@@ -703,9 +705,9 @@ model SecurityEvent {
   reviewNote    String?       @map("review_note")
   reviewOutcome String?       @map("review_outcome")
 
-  session    ExamSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  session    ExamSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
   student    Student?     @relation(fields: [studentId], references: [id], onDelete: SetNull)
-  exam       Exam?        @relation(fields: [examId], references: [id], onDelete: Cascade)
+  exam       Exam?        @relation(fields: [examId], references: [id], onDelete: Restrict)
   reviewedBy User?        @relation("SecurityEventReviewer", fields: [reviewedById], references: [id])
 
   @@index([sessionId, serverTs(sort: Desc)])

@@ -122,6 +122,25 @@ const ROUTES: Route[] = [
     adminOnly: false,
     perm: 'question.approve',
   },
+  // examinations
+  { method: 'GET', path: '/exams', adminOnly: false, perm: 'exam.view' },
+  { method: 'POST', path: '/exams', adminOnly: false, perm: 'exam.create' },
+  { method: 'POST', path: '/exams/blueprint/check', adminOnly: false, perm: 'exam.create' },
+  { method: 'GET', path: `/exams/${NOPE}`, adminOnly: false, perm: 'exam.view' },
+  { method: 'PATCH', path: `/exams/${NOPE}`, adminOnly: false, perm: 'exam.edit' },
+  { method: 'DELETE', path: `/exams/${NOPE}`, adminOnly: true },
+  { method: 'PUT', path: `/exams/${NOPE}/blueprint`, adminOnly: false, perm: 'exam.create' },
+  {
+    method: 'POST',
+    path: `/exams/${NOPE}/blueprint/validate`,
+    adminOnly: false,
+    perm: 'exam.view',
+  },
+  { method: 'PUT', path: `/exams/${NOPE}/assignments`, adminOnly: false, perm: 'exam.assign' },
+  { method: 'GET', path: `/exams/${NOPE}/eligible-students`, adminOnly: false, perm: 'exam.view' },
+  { method: 'POST', path: `/exams/${NOPE}/preview`, adminOnly: false, perm: 'exam.view' },
+  { method: 'POST', path: `/exams/${NOPE}/publish`, adminOnly: false, perm: 'exam.publish' },
+  { method: 'POST', path: `/exams/${NOPE}/cancel`, adminOnly: true },
 ];
 
 describe.skipIf(!enabled)('permission matrix against the live API', () => {
@@ -254,7 +273,9 @@ describe.skipIf(!enabled)('permission matrix against the live API', () => {
     it.each(ROUTES.map((r) => [r.method, r.path, r] as const))('%s %s', async (_m, _p, r) => {
       // Routes addressing one student are scoped (◐): with the permission but no
       // batch assignment, ScopeGuard still refuses them (hard invariant 4).
-      const scoped = /^\/(students|questions)\/\d+$/.test(r.path) && r.method === 'GET';
+      const scoped =
+        (/^\/(students|questions)\/\d+$/.test(r.path) && r.method === 'GET') ||
+        /^\/exams\/\d+/.test(r.path); // every exam sub-route is scoped to the exam
       const allowed = !scoped && !r.adminOnly && r.perm !== undefined && staffBaseline.has(r.perm);
       const status = await call('staff', r);
       if (allowed) expect([401, 403]).not.toContain(status);
