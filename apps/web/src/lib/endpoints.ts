@@ -424,10 +424,13 @@ export const examSession = {
       { method: 'POST', body: { responses } },
     ),
   heartbeat: (id: string, counts: { answered: number; unanswered: number; marked: number }) =>
-    apiFetch<SessionClock & { status: SessionStatusValue }>(`/exam-session/${id}/heartbeat`, {
-      method: 'POST',
-      body: counts,
-    }),
+    apiFetch<SessionClock & { status: SessionStatusValue; securityEventCount?: number }>(
+      `/exam-session/${id}/heartbeat`,
+      {
+        method: 'POST',
+        body: counts,
+      },
+    ),
   event: (id: string, type: string, details?: Record<string, unknown>) =>
     apiFetch<void>(`/exam-session/${id}/security-event`, {
       method: 'POST',
@@ -689,4 +692,96 @@ export const seb = {
   downloadConfig: (examId: string, quitPassword: string) =>
     apiDownload(`/exams/${examId}/seb/config`, { method: 'POST', body: { quitPassword } }),
   probe: (examId: string) => apiFetch<SebProbe>(`/seb/probe?examId=${encodeURIComponent(examId)}`),
+};
+
+// ── live monitoring and security review ─────────────────────────────────────
+
+import type { RosterRow, RosterSummary } from '@exam/shared';
+
+export type { RosterRow, RosterSummary };
+
+export interface LiveExamRow extends RosterSummary {
+  id: string;
+  name: string;
+  status: string;
+  windowStart: string;
+  windowEnd: string;
+  durationMinutes: number;
+}
+
+export interface RosterPayload {
+  rows: RosterRow[];
+  summary: RosterSummary;
+}
+
+export interface MonitorSessionDetail {
+  id: string;
+  exam: { id: string; name: string };
+  student: { code: string; name: string; batch: string | null };
+  status: string;
+  connection: string;
+  attemptNo: number;
+  startedAt: string;
+  endsAt: string;
+  extraTimeMinutes: number;
+  submittedAt: string | null;
+  lastHeartbeatAt: string | null;
+  machine: { ip: string | null; userAgent: string | null; sebVerified: boolean };
+  progress: { position: number; subject: string; state: string; timeSpentMs: number }[];
+  events: {
+    id: string;
+    type: string;
+    severity: 'INFO' | 'WARNING' | 'CRITICAL';
+    source: 'SERVER' | 'CLIENT';
+    serverTs: string;
+    reviewOutcome: string | null;
+  }[];
+}
+
+export interface SecurityEventRow {
+  id: string;
+  type: string;
+  severity: 'INFO' | 'WARNING' | 'CRITICAL';
+  source: 'SERVER' | 'CLIENT';
+  details: unknown;
+  serverTs: string;
+  sessionId: string | null;
+  exam: { id: string; name: string } | null;
+  student: { code: string; name: string; batch: string | null } | null;
+  review: { outcome: string; note: string; by: string | null; at: string } | null;
+}
+
+export const monitoring = {
+  live: () => apiFetch<LiveExamRow[]>('/monitoring/live'),
+  roster: (examId: string, params: { status?: string; batchId?: number; q?: string } = {}) =>
+    apiFetch<RosterPayload>(`/monitoring/exams/${examId}/sessions${qs({ ...params })}`),
+  session: (id: string) => apiFetch<MonitorSessionDetail>(`/monitoring/sessions/${id}`),
+  forceSubmit: (id: string, reason: string) =>
+    apiFetch<unknown>(`/monitoring/sessions/${id}/force-submit`, {
+      method: 'POST',
+      body: { reason },
+    }),
+  terminate: (id: string, reason: string) =>
+    apiFetch<unknown>(`/monitoring/sessions/${id}/terminate`, { method: 'POST', body: { reason } }),
+  extraTime: (id: string, minutes: number, reason: string) =>
+    apiFetch<unknown>(`/monitoring/sessions/${id}/extra-time`, {
+      method: 'POST',
+      body: { minutes, reason },
+    }),
+  message: (examId: string, text: string) =>
+    apiFetch<unknown>(`/monitoring/exams/${examId}/message`, { method: 'POST', body: { text } }),
+};
+
+export const securityEvents = {
+  list: (params: {
+    page?: number;
+    limit?: number;
+    examId?: string;
+    severity?: string;
+    reviewed?: string;
+    type?: string;
+    q?: string;
+  }) => apiFetch<Paginated<SecurityEventRow>>(`/security-events${qs({ ...params })}`),
+  review: (id: string, outcome: string, note: string) =>
+    apiFetch<unknown>(`/security-events/${id}/review`, { method: 'POST', body: { outcome, note } }),
 };

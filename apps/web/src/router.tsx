@@ -23,6 +23,9 @@ import {
 } from './features/student/StudentResultsPages';
 import { SystemPage } from './features/admin/system/SystemPage';
 import { SebCheckPage } from './features/seb/SebCheckPage';
+import { MonitoringPage } from './features/monitoring/MonitoringPage';
+import { ExamMonitorPage } from './features/monitoring/ExamMonitorPage';
+import { SecurityEventsPage } from './features/monitoring/SecurityEventsPage';
 import { StaffDashboard } from './features/staff/StaffDashboard';
 import { StudentExamsPage } from './features/student/StudentExamsPage';
 import { ExamInstructionsPage } from './features/student/ExamInstructionsPage';
@@ -67,10 +70,11 @@ const router = createBrowserRouter([
       { path: 'exams/new', element: <ExamEditorPage /> },
       { path: 'exams/:id', element: <ExamDetailPage /> },
       { path: 'exams/:id/edit', element: <ExamEditorPage /> },
-      { path: 'monitoring', element: soon('Live Monitoring', 'Phase 7') },
+      { path: 'monitoring', element: <MonitoringPage /> },
+      { path: 'monitoring/:examId', element: <ExamMonitorPage /> },
       { path: 'results', element: <ResultsPage /> },
       { path: 'results/:examId', element: <ExamResultsPage /> },
-      { path: 'security', element: soon('Security Events', 'Phase 7') },
+      { path: 'security', element: <SecurityEventsPage /> },
       { path: 'system', element: <SystemPage /> },
     ],
   },
@@ -90,7 +94,9 @@ const router = createBrowserRouter([
       { path: 'exams/new', element: <ExamEditorPage /> },
       { path: 'exams/:id', element: <ExamDetailPage /> },
       { path: 'exams/:id/edit', element: <ExamEditorPage /> },
-      { path: 'monitoring', element: soon('Live Monitoring', 'Phase 7') },
+      { path: 'monitoring', element: <MonitoringPage /> },
+      { path: 'monitoring/:examId', element: <ExamMonitorPage /> },
+      { path: 'security', element: <SecurityEventsPage /> },
       { path: 'results', element: <ResultsPage /> },
       { path: 'results/:examId', element: <ExamResultsPage /> },
     ],

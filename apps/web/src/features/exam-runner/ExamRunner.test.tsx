@@ -13,6 +13,21 @@ const view = vi.fn();
 const heartbeat = vi.fn();
 const event = vi.fn();
 
+// The live channel is optional by design, so most tests ignore it; those that
+// cover it drive the handlers the screen registered.
+type PushHandlers = {
+  onEnded: (reason: string) => void;
+  onClock: (c: { serverNow: string; endsAt: string; remainingSec: number }) => void;
+  onMessage: (text: string) => void;
+};
+const push = vi.hoisted(() => ({ handlers: null as null | PushHandlers }));
+vi.mock('./push', () => ({
+  connectExamPush: (_id: string, h: PushHandlers) => {
+    push.handlers = h;
+    return () => undefined;
+  },
+}));
+
 vi.mock('../auth/useAuth', () => ({
   useSession: () => ({ user: { fullName: 'Asha Menon', role: 'STUDENT', permissions: [] } }),
 }));
@@ -340,8 +355,87 @@ describe('exam runner', () => {
       window.dispatchEvent(new Event('blur'));
     });
 
-    await waitFor(() => expect(event).toHaveBeenCalledWith('s1', 'WINDOW_BLUR'));
+    await waitFor(() => expect(event).toHaveBeenCalledWith('s1', 'WINDOW_BLUR', undefined));
     expect(screen.getByText('Question body 1')).toBeInTheDocument();
+  });
+
+  it('shows the visible "activity monitored" indicator with a running count', async () => {
+    renderRunner();
+    await screen.findByText('Question body 1');
+    expect(screen.getByText(/Activity monitored · 0 events/)).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new Event('blur'));
+    });
+    await waitFor(() =>
+      expect(screen.getByText(/Activity monitored · 1 event$/)).toBeInTheDocument(),
+    );
+  });
+
+  it('takes the count from the server heartbeat when it is higher than its own', async () => {
+    heartbeat.mockResolvedValue({
+      serverNow: new Date().toISOString(),
+      endsAt: new Date(Date.now() + 3_600_000).toISOString(),
+      remainingSec: 3600,
+      status: 'IN_PROGRESS',
+      securityEventCount: 4,
+    });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderRunner();
+      await screen.findByText('Question body 1');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_500);
+      });
+      await waitFor(() =>
+        expect(screen.getByText(/Activity monitored · 4 events/)).toBeInTheDocument(),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows a message from the invigilator until dismissed', async () => {
+    const user = userEvent.setup();
+    renderRunner();
+    await screen.findByText('Question body 1');
+
+    act(() => push.handlers!.onMessage('Ten minutes remaining'));
+    expect(
+      await screen.findByText(/Message from your invigilator: Ten minutes remaining/),
+    ).toBeInTheDocument();
+
+    const banner = screen.getByText(/Message from your invigilator/).closest('div')!;
+    await user.click(within(banner).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText(/Message from your invigilator/)).not.toBeInTheDocument();
+  });
+
+  it('ends at once when the invigilator submits the exam, without waiting for the next heartbeat', async () => {
+    summary.mockResolvedValue({ ...done, status: 'SUBMITTED' });
+    renderRunner();
+    await screen.findByText('Question body 1');
+
+    act(() => push.handlers!.onEnded('force_submit'));
+
+    expect(await screen.findByText('Your exam has been submitted')).toBeInTheDocument();
+    expect(screen.queryByText('Question body 1')).not.toBeInTheDocument();
+  });
+
+  it('applies extra time pushed by the server to the countdown', async () => {
+    renderRunner();
+    await screen.findByText('Question body 1');
+    const before = screen.getByRole('timer').textContent;
+
+    act(() =>
+      push.handlers!.onClock({
+        serverNow: new Date().toISOString(),
+        endsAt: new Date(Date.now() + 2 * 3_600_000).toISOString(),
+        remainingSec: 7200,
+      }),
+    );
+
+    await waitFor(() => expect(screen.getByRole('timer').textContent).toMatch(/^0?[12]:/));
+    expect(screen.getByRole('timer').textContent).not.toBe(before);
   });
 
   it('explains an unreachable server instead of showing an empty page', async () => {

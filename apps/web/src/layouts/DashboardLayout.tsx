@@ -120,6 +120,7 @@ export const STAFF_NAV: NavItem[] = [
   { to: '/staff/exams', label: 'Examinations', permission: 'exam.view' },
   { to: '/staff/monitoring', label: 'Live Monitoring', permission: 'exam.monitor' },
   { to: '/staff/results', label: 'Results', permission: 'result.view' },
+  { to: '/staff/security', label: 'Security Events', permission: 'security.view' },
 ];
 
 export const STUDENT_NAV: NavItem[] = [

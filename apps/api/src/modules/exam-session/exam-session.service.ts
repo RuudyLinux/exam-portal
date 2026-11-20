@@ -486,7 +486,13 @@ export class ExamSessionService {
           studentId: session.studentId,
           examId: session.examId,
           type: input.type,
-          severity: EVENT_SEVERITY[input.type] ?? 'INFO',
+          // A docked-window size check is a guess with many innocent causes (zoom,
+          // toolbars), so it never raises more than an informational note. A
+          // keyboard shortcut for the developer tools is a deliberate act.
+          severity:
+            input.type === 'DEVTOOLS' && input.details?.heuristic === true
+              ? 'INFO'
+              : (EVENT_SEVERITY[input.type] ?? 'INFO'),
           details,
           clientTs: input.clientTs ?? null,
         },

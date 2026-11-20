@@ -6,6 +6,8 @@ import { examSession } from '../../lib/endpoints';
 import { ClockSync, crossedWarning } from './clock';
 import { WriteQueue } from './queue';
 import { applyAnswer, countStates, mergeServer, toMap, type ResponseMap } from './responses';
+import { connectExamPush } from './push';
+import { installSignals } from './signals';
 import { flushQueue } from './sync';
 
 export type RunnerPhase = 'loading' | 'error' | 'running' | 'ended';
@@ -30,6 +32,10 @@ export interface Runner {
   warning: number | null;
   submitError: string | null;
   submitting: boolean;
+  /** Events recorded against this session, shown as the "activity monitored" count. */
+  monitoredEvents: number;
+  /** The latest message from the invigilator, until dismissed. */
+  notice: string | null;
   counts: ReturnType<typeof countStates>;
   actions: {
     select: (optionId: string) => void;
@@ -40,6 +46,7 @@ export interface Runner {
     markAndNext: () => void;
     submit: () => Promise<void>;
     dismissWarning: () => void;
+    dismissNotice: () => void;
   };
 }
 
@@ -67,6 +74,8 @@ export function useRunner(sessionId: string): Runner {
   const [warning, setWarning] = useState<number | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [monitoredEvents, setMonitoredEvents] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const responsesRef = useRef<ResponseMap>({});
   const indexRef = useRef(0);
@@ -266,6 +275,9 @@ export function useRunner(sessionId: string): Runner {
           marked: c.marked + c.answeredMarked,
         });
         clock.update(reply);
+        if (typeof reply.securityEventCount === 'number') {
+          setMonitoredEvents((n) => Math.max(n, reply.securityEventCount!));
+        }
         if (reply.status !== 'IN_PROGRESS') void finish();
       } catch {
         // A missed heartbeat is not an error; the flush above already shows offline.
@@ -273,11 +285,14 @@ export function useRunner(sessionId: string): Runner {
     };
     const timer = setInterval(() => void beat(), HEARTBEAT_MS);
 
-    const report = (type: string) => {
+    const report = (type: string, details?: Record<string, unknown>) => {
       const now = Date.now();
       if (now - (lastEvent.current[type] ?? 0) < EVENT_THROTTLE_MS) return;
       lastEvent.current[type] = now;
-      void examSession.event(sessionId, type).catch(() => undefined);
+      // The count the student sees goes up at once; the server's own count
+      // (returned by the heartbeat) corrects it.
+      setMonitoredEvents((n) => n + 1);
+      void examSession.event(sessionId, type, details).catch(() => undefined);
     };
     const onOnline = () => {
       report('NETWORK_RECONNECT');
@@ -287,16 +302,6 @@ export function useRunner(sessionId: string): Runner {
       setSync('offline');
       report('NETWORK_DISCONNECT');
     };
-    const onVisibility = () => document.hidden && report('WINDOW_BLUR');
-    const onBlur = () => report('WINDOW_BLUR');
-    const onFullscreen = () => !document.fullscreenElement && report('FULLSCREEN_EXIT');
-    const block = (type: string) => (e: Event) => {
-      e.preventDefault();
-      report(type);
-    };
-    const onCopy = block('COPY');
-    const onPaste = block('PASTE');
-    const onContext = (e: Event) => e.preventDefault();
     const onUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = '';
@@ -304,29 +309,32 @@ export function useRunner(sessionId: string): Runner {
 
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
-    window.addEventListener('blur', onBlur);
-    document.addEventListener('visibilitychange', onVisibility);
-    document.addEventListener('fullscreenchange', onFullscreen);
-    document.addEventListener('copy', onCopy);
-    document.addEventListener('cut', onCopy);
-    document.addEventListener('paste', onPaste);
-    document.addEventListener('contextmenu', onContext);
     window.addEventListener('beforeunload', onUnload);
+    const removeSignals = installSignals(report, sessionId);
 
     return () => {
       clearInterval(timer);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
-      window.removeEventListener('blur', onBlur);
-      document.removeEventListener('visibilitychange', onVisibility);
-      document.removeEventListener('fullscreenchange', onFullscreen);
-      document.removeEventListener('copy', onCopy);
-      document.removeEventListener('cut', onCopy);
-      document.removeEventListener('paste', onPaste);
-      document.removeEventListener('contextmenu', onContext);
       window.removeEventListener('beforeunload', onUnload);
+      removeSignals();
     };
   }, [clock, finish, flush, phase, sessionId, view?.questions]);
+
+  // ── pushed from the server ────────────────────────────────────────────────
+
+  useEffect(() => {
+    if (phase !== 'running') return;
+    return connectExamPush(sessionId, {
+      // The paper is already locked on the server; this just stops the screen waiting.
+      onEnded: () => void finish(),
+      onClock: (c) => {
+        clock.update(c);
+        setRemainingSec(clock.remainingSec());
+      },
+      onMessage: setNotice,
+    });
+  }, [clock, finish, phase, sessionId]);
 
   // ── actions ───────────────────────────────────────────────────────────────
 
@@ -434,6 +442,8 @@ export function useRunner(sessionId: string): Runner {
     warning,
     submitError,
     submitting,
+    monitoredEvents,
+    notice,
     counts,
     actions: {
       select,
@@ -444,6 +454,7 @@ export function useRunner(sessionId: string): Runner {
       markAndNext,
       submit,
       dismissWarning: () => setWarning(null),
+      dismissNotice: () => setNotice(null),
     },
   };
 }

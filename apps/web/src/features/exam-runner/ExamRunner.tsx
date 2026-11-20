@@ -157,6 +157,13 @@ function RunnerView({ runner }: { runner: Runner }) {
           <p className="text-xs text-white/70">{user?.fullName}</p>
         </div>
         <div className="flex items-center gap-6">
+          <span
+            className="rounded-full border border-white/30 px-3 py-1 text-xs text-white/80"
+            title="This examination is monitored. Leaving the window or full-screen view is recorded for your invigilator."
+          >
+            Activity monitored · {runner.monitoredEvents}{' '}
+            {runner.monitoredEvents === 1 ? 'event' : 'events'}
+          </span>
           <span role="status" className={`text-xs ${SYNC_LABEL[sync].tone}`}>
             {SYNC_LABEL[sync].text}
             {runner.pendingCount > 0 ? ` (${runner.pendingCount} pending)` : ''}
@@ -173,6 +180,18 @@ function RunnerView({ runner }: { runner: Runner }) {
           </div>
         </div>
       </header>
+
+      {runner.notice !== null ? (
+        <div
+          role="alert"
+          className="flex items-center justify-between bg-[var(--color-brand)] px-6 py-2 text-sm font-medium text-white"
+        >
+          <span>Message from your invigilator: {runner.notice}</span>
+          <button className="underline" onClick={actions.dismissNotice}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
 
       {runner.warning !== null ? (
         <div
