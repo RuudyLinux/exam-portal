@@ -118,12 +118,18 @@ export class MonitorGateway
       }
     });
 
-    const newest = await this.prisma.securityEvent.findFirst({
-      orderBy: { id: 'desc' },
-      select: { id: true },
-    });
-    // Alerts are for what happens from now on, not a replay of history.
-    this.lastEventId = newest?.id ?? 0n;
+    try {
+      const newest = await this.prisma.securityEvent.findFirst({
+        orderBy: { id: 'desc' },
+        select: { id: true },
+      });
+      // Alerts are for what happens from now on, not a replay of history.
+      this.lastEventId = newest?.id ?? 0n;
+    } catch (err) {
+      // A database that is not up yet must not stop the server starting; the watch
+      // loop reports its own failures and recovers when the database does.
+      this.logger.warn(`Could not read the newest security event: ${(err as Error).message}`);
+    }
     // Two loops on purpose. Noticing a dropped connection or a warning should take
     // about a second after it is knowable; the row updates are batched every few
     // seconds so a full lab does not flood the dashboard.
