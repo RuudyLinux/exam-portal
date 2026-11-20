@@ -20,7 +20,7 @@ import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.fil
   return this.toString();
 };
 
-export type Who = 'admin' | 'staff' | 'student';
+export type Who = 'admin' | 'staff' | 'student' | (string & {});
 
 export interface LiveApp {
   app: INestApplication;
@@ -28,7 +28,9 @@ export interface LiveApp {
   base: string;
   tag: string;
   creds: Record<string, { cookie: string; csrf: string; id: bigint }>;
-  makeUser(key: Who): Promise<bigint>;
+  makeUser(key: 'admin' | 'staff' | 'student'): Promise<bigint>;
+  /** Mints a session for an existing user and registers it under `key`. */
+  sessionFor(userId: bigint, key: string): Promise<void>;
   api(
     who: Who | 'anon',
     method: string,
@@ -100,6 +102,12 @@ export async function startLiveApp(): Promise<LiveApp> {
       const s = await app.get(SessionService).create(user.id, { userAgent: 'live-test' });
       creds[key] = { cookie: signedCookie(s.rawToken), csrf: s.csrfToken, id: user.id };
       return user.id;
+    },
+
+    async sessionFor(userId, key) {
+      const s = await app.get(SessionService).create(userId, { userAgent: 'live-test' });
+      creds[key] = { cookie: signedCookie(s.rawToken), csrf: s.csrfToken, id: userId };
+      userIds.push(userId);
     },
 
     async api(who, method, path, body) {

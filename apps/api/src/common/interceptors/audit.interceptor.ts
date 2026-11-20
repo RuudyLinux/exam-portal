@@ -1,7 +1,7 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor, Logger } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Observable, tap } from 'rxjs';
-import { AUDIT_KEY } from '../decorators';
+import { AUDIT_KEY, NO_AUDIT_KEY } from '../decorators';
 import { PrismaService } from '../../database/prisma.service';
 import type { AuthenticatedRequest } from '../types/request';
 
@@ -49,6 +49,8 @@ export class AuditInterceptor implements NestInterceptor {
   intercept(ctx: ExecutionContext, next: CallHandler): Observable<unknown> {
     const req = ctx.switchToHttp().getRequest<AuthenticatedRequest>();
     if (!MUTATING.has(req.method)) return next.handle();
+    if (this.reflector.get<string | undefined>(NO_AUDIT_KEY, ctx.getHandler()))
+      return next.handle();
 
     const meta = this.reflector.get<{ action: string; entityType: string } | undefined>(
       AUDIT_KEY,

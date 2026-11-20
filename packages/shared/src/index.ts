@@ -13,3 +13,4 @@ export * from './engine/blueprint.js';
 export * from './engine/paper.js';
 export * from './engine/scoring.js';
 export * from './schemas/exam.schema.js';
+export * from './schemas/session.schema.js';

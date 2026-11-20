@@ -13,6 +13,7 @@ import { StaffModule } from './modules/staff/staff.module';
 import { StudentsModule } from './modules/students/students.module';
 import { QuestionsModule } from './modules/questions/questions.module';
 import { ExamsModule } from './modules/exams/exams.module';
+import { ExamSessionModule } from './modules/exam-session/exam-session.module';
 import { HealthModule } from './modules/health/health.module';
 
 import { SessionGuard } from './common/guards/session.guard';
@@ -38,6 +39,7 @@ import { AuditInterceptor } from './common/interceptors/audit.interceptor';
     StudentsModule,
     QuestionsModule,
     ExamsModule,
+    ExamSessionModule,
     HealthModule,
   ],
   providers: [
