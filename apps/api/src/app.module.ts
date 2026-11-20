@@ -19,6 +19,7 @@ import { ResultsModule } from './modules/results/results.module';
 import { SebModule } from './modules/seb/seb.module';
 import { SystemModule } from './modules/system/system.module';
 import { MonitoringModule } from './modules/monitoring/monitoring.module';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { HealthModule } from './modules/health/health.module';
 
 import { SessionGuard } from './common/guards/session.guard';
@@ -49,6 +50,7 @@ import { AuditInterceptor } from './common/interceptors/audit.interceptor';
     ResultsModule,
     SystemModule,
     MonitoringModule,
+    AnalyticsModule,
     HealthModule,
   ],
   providers: [

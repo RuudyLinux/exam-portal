@@ -218,6 +218,21 @@ const ROUTES: Route[] = [
     adminOnly: false,
     perm: 'security.review',
   },
+  // analytics (staff-facing)
+  { method: 'GET', path: '/analytics/overview', adminOnly: false, perm: 'result.view' },
+  { method: 'GET', path: `/analytics/exams/${NOPE}`, adminOnly: false, perm: 'result.view' },
+  {
+    method: 'GET',
+    path: `/analytics/exams/${NOPE}/questions`,
+    adminOnly: false,
+    perm: 'result.view',
+  },
+  {
+    method: 'GET',
+    path: `/analytics/exams/${NOPE}/leaderboard`,
+    adminOnly: false,
+    perm: 'result.view',
+  },
 ];
 
 describe.skipIf(!enabled)('permission matrix against the live API', () => {
@@ -354,7 +369,8 @@ describe.skipIf(!enabled)('permission matrix against the live API', () => {
         (/^\/(students|questions)\/\d+$/.test(r.path) && r.method === 'GET') ||
         /^\/exams\/\d+/.test(r.path) || // every exam sub-route is scoped to the exam
         /^\/results\/(exams|sessions)\/\d+/.test(r.path) ||
-        /^\/monitoring\/(exams|sessions)\/\d+/.test(r.path);
+        /^\/monitoring\/(exams|sessions)\/\d+/.test(r.path) ||
+        /^\/analytics\/exams\/\d+/.test(r.path);
       const allowed = !scoped && !r.adminOnly && r.perm !== undefined && staffBaseline.has(r.perm);
       const status = await call('staff', r);
       if (allowed) expect([401, 403]).not.toContain(status);

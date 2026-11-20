@@ -54,7 +54,11 @@ const LIST_SELECT = {
 } satisfies Prisma.ExamSelect;
 
 /** The only fields an Admin may still change on a closed exam. */
-const RESULT_DISPLAY_FIELDS = ['resultVisibility', 'showCorrectAnswers'] as const;
+const RESULT_DISPLAY_FIELDS = [
+  'resultVisibility',
+  'showCorrectAnswers',
+  'showLeaderboard',
+] as const;
 
 const DIFFICULTY_LABEL = { EASY: 'Easy', MEDIUM: 'Medium', HARD: 'Hard' } as const;
 

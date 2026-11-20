@@ -164,6 +164,7 @@ model User {
   eventsReviewed    SecurityEvent[]  @relation("SecurityEventReviewer")
   settingsUpdated   SystemSetting[]
   resultChanges     ResultHistory[]  @relation("ResultHistoryUser")
+  exportJobs        ExportJob[]      @relation("ExportJobUser")
   keyOverrides      ExamKeyOverride[] @relation("KeyOverrideUser")
   backupsCreated    Backup[]
 
@@ -449,6 +450,7 @@ model Exam {
   resultVisibility     ResultVisibility   @default(MANUAL) @map("result_visibility")
   resultsPublishedAt   DateTime?          @map("results_published_at") @db.Timestamptz
   showCorrectAnswers   Boolean            @default(false) @map("show_correct_answers")
+  showLeaderboard      Boolean            @default(false) @map("show_leaderboard")
   requireSeb           Boolean            @default(true) @map("require_seb")
   sebConfigKey         String?            @map("seb_config_key")
   sebBrowserExamKeys   String[]           @default([]) @map("seb_browser_exam_keys")
@@ -470,6 +472,7 @@ model Exam {
   sessions         ExamSession[]
   results          ExamResult[]
   keyOverrides     ExamKeyOverride[]
+  exportJobs       ExportJob[]
   securityEvents   SecurityEvent[]
 
   @@index([status, windowStart, windowEnd])
@@ -714,6 +717,31 @@ model ExamKeyOverride {
 
   @@unique([examId, questionId])
   @@map("exam_key_overrides")
+}
+
+/// A report built in the background; the client polls it and downloads when DONE.
+model ExportJob {
+  id          BigInt    @id @default(autoincrement())
+  kind        String
+  format      String
+  examId      BigInt?   @map("exam_id")
+  status      String    @default("PENDING")
+  fileName    String?   @map("file_name")
+  filePath    String?   @map("file_path")
+  sizeBytes   BigInt?   @map("size_bytes")
+  error       String?
+  createdById BigInt    @map("created_by")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  startedAt   DateTime? @map("started_at") @db.Timestamptz
+  completedAt DateTime? @map("completed_at") @db.Timestamptz
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz
+
+  exam      Exam? @relation(fields: [examId], references: [id], onDelete: Cascade)
+  createdBy User  @relation("ExportJobUser", fields: [createdById], references: [id])
+
+  @@index([createdById, createdAt(sort: Desc)])
+  @@index([status])
+  @@map("export_jobs")
 }
 
 model ResultSubjectBreakdown {

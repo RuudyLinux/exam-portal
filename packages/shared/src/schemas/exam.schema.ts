@@ -45,6 +45,7 @@ const examFields = z.object({
   allowBackNavigation: z.boolean().default(true),
   resultVisibility: z.enum(RESULT_VISIBILITIES).default('MANUAL'),
   showCorrectAnswers: z.boolean().default(false),
+  showLeaderboard: z.boolean().default(false),
   /** Admin only: requires the exam.seb_config permission to change. */
   requireSeb: z.boolean().optional(),
 });
@@ -75,6 +76,7 @@ export const POST_PUBLISH_EDITABLE = [
   'windowEnd',
   'resultVisibility',
   'showCorrectAnswers',
+  'showLeaderboard',
 ] as const;
 
 export const assignmentTargetSchema = z.object({
