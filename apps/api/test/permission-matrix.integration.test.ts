@@ -218,6 +218,11 @@ const ROUTES: Route[] = [
     adminOnly: false,
     perm: 'security.review',
   },
+  // exports
+  { method: 'POST', path: '/exports', adminOnly: false, perm: 'report.export' },
+  { method: 'GET', path: '/exports', adminOnly: false, perm: 'report.export' },
+  { method: 'GET', path: `/exports/${NOPE}`, adminOnly: false, perm: 'report.export' },
+  { method: 'GET', path: `/exports/${NOPE}/download`, adminOnly: false, perm: 'report.export' },
   // analytics (staff-facing)
   { method: 'GET', path: '/analytics/overview', adminOnly: false, perm: 'result.view' },
   { method: 'GET', path: `/analytics/exams/${NOPE}`, adminOnly: false, perm: 'result.view' },

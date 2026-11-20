@@ -49,14 +49,15 @@ export class AuditInterceptor implements NestInterceptor {
 
   intercept(ctx: ExecutionContext, next: CallHandler): Observable<unknown> {
     const req = ctx.switchToHttp().getRequest<AuthenticatedRequest>();
-    if (!MUTATING.has(req.method)) return next.handle();
-    if (this.reflector.get<string | undefined>(NO_AUDIT_KEY, ctx.getHandler()))
-      return next.handle();
-
     const meta = this.reflector.get<{ action: string; entityType: string } | undefined>(
       AUDIT_KEY,
       ctx.getHandler(),
     );
+    // Reads are not audited, except where a route says so with @Audit: a file
+    // download (a backup, a results export) is a read that must leave a trace.
+    if (!MUTATING.has(req.method) && !meta) return next.handle();
+    if (this.reflector.get<string | undefined>(NO_AUDIT_KEY, ctx.getHandler()))
+      return next.handle();
 
     const action = meta?.action ?? `${req.method} ${req.route?.path ?? req.originalUrl}`;
     const entityType = meta?.entityType ?? 'unknown';

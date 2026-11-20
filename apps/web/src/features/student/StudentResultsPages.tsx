@@ -104,6 +104,11 @@ export function StudentResultDetailPage() {
             <span className="text-ink-muted ml-3">
               {d.correctCount} correct · {d.incorrectCount} wrong · {d.unansweredCount} not answered
             </span>
+            {d.leaderboardAvailable ? (
+              <Link className="text-brand ml-3 underline" to={`/student/leaderboard/${d.examId}`}>
+                View leaderboard
+              </Link>
+            ) : null}
           </div>
         </Card>
 

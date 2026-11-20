@@ -36,6 +36,7 @@ interface FormState {
   allowBackNavigation: boolean;
   resultVisibility: string;
   showCorrectAnswers: boolean;
+  showLeaderboard: boolean;
   requireSeb: boolean;
   rules: RuleDraft[];
 }
@@ -68,6 +69,7 @@ const blank = (): FormState => ({
   allowBackNavigation: true,
   resultVisibility: 'MANUAL',
   showCorrectAnswers: false,
+  showLeaderboard: false,
   requireSeb: true,
   rules: [blankRule()],
 });
@@ -90,6 +92,7 @@ const fromExam = (e: ExamDetail): FormState => ({
   allowBackNavigation: e.allowBackNavigation,
   resultVisibility: e.resultVisibility,
   showCorrectAnswers: e.showCorrectAnswers,
+  showLeaderboard: e.showLeaderboard,
   requireSeb: e.requireSeb,
   rules: e.blueprintRules.map((r) => ({
     subjectId: String(r.subjectId),
@@ -169,6 +172,7 @@ function EditorForm({
     allowBackNavigation: form.allowBackNavigation,
     resultVisibility: form.resultVisibility,
     showCorrectAnswers: form.showCorrectAnswers,
+    showLeaderboard: form.showLeaderboard,
     // Sent only by someone allowed to change it; the server refuses it otherwise.
     ...(canSeb ? { requireSeb: form.requireSeb } : {}),
     rules: rules ?? [],
@@ -351,6 +355,7 @@ function EditorForm({
                   ['randomizeOptions', 'Shuffle option order per student'],
                   ['allowBackNavigation', 'Allow going back to earlier questions'],
                   ['showCorrectAnswers', 'Show correct answers after results are released'],
+                  ['showLeaderboard', 'Let students see the leaderboard once the exam has closed'],
                 ] as const
               ).map(([key, label]) => (
                 <label key={key} className="text-ink flex items-center gap-2">

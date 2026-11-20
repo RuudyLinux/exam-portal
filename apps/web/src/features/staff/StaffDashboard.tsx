@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Alert, Card, CardHeader, PageHeader, StatCard } from '../../components/ui';
 import { academics, students } from '../../lib/endpoints';
 import { useSession } from '../auth/useAuth';
+import { OverviewPanel } from '../analytics/OverviewPanel';
 
 export function StaffDashboard() {
   const { user } = useSession();
@@ -24,8 +25,10 @@ export function StaffDashboard() {
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="My students" value={myStudents.data?.meta.total ?? '—'} />
         <StatCard label="My subjects" value={mySubjects.data?.length ?? '—'} />
-        <StatCard label="Active examinations" value="—" hint="Phase 7" />
-        <StatCard label="Awaiting review" value="—" hint="Phase 7" />
+      </div>
+
+      <div className="mb-5">
+        <OverviewPanel base="/staff" />
       </div>
 
       <Card>

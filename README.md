@@ -17,6 +17,7 @@ is a placeholder. See [docs/05-roadmap.md](docs/05-roadmap.md) for what lands wh
 | [docs/03-permissions-and-api.md](docs/03-permissions-and-api.md) | Three-role permission matrix, hard invariants, complete REST + WebSocket API plan, error contract                                          |
 | [docs/04-security.md](docs/04-security.md)                       | Safe Exam Browser integration, browser monitoring, protocol/session security, threat model, pre-exam checklist                             |
 | [docs/05-roadmap.md](docs/05-roadmap.md)                         | Nine phases with completion gates, sequencing rules, open decisions                                                                        |
+| [docs/analytics.md](docs/analytics.md)                           | Definitions and hand-runnable SQL for every analytics figure; how background exports work                                                  |
 
 ## Stack
 

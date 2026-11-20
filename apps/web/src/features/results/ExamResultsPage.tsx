@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import {
   Alert,
   Badge,
@@ -19,6 +19,7 @@ import { ApiError } from '../../lib/api';
 import { results, type ExamResultsPayload, type ResultRow } from '../../lib/endpoints';
 import { hasPermission, useSession } from '../auth/useAuth';
 import { SessionResultDialog } from './SessionResultDialog';
+import { ExportMenu } from '../analytics/ExportMenu';
 
 const PAGE_SIZE = 50;
 const errText = (e: unknown): string | null =>
@@ -89,17 +90,22 @@ export function ExamResultsPage() {
                 Re-evaluate
               </Button>
             ) : null}
-            {hasPermission(user, 'report.export') ? (
-              <a href={results.exportUrl(exam.id)}>
-                <Button variant="secondary">Export CSV</Button>
-              </a>
-            ) : null}
+            <Link to={`${isAdmin ? '/admin' : '/staff'}/results/${exam.id}/analytics`}>
+              <Button variant="secondary">Analytics</Button>
+            </Link>
           </div>
         }
       />
 
       <div className="flex flex-col gap-5">
         {errText(release.error) ? <Alert tone="danger">{errText(release.error)}</Alert> : null}
+        {hasPermission(user, 'report.export') ? (
+          <Card>
+            <div className="p-5">
+              <ExportMenu examId={exam.id} />
+            </div>
+          </Card>
+        ) : null}
         {!manual ? (
           <Alert tone="info">
             Results are released by rule ({exam.resultVisibility.toLowerCase().replace('_', ' ')}).

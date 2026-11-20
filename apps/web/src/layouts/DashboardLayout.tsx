@@ -127,5 +127,6 @@ export const STUDENT_NAV: NavItem[] = [
   { to: '/student', label: 'Dashboard', end: true },
   { to: '/student/exams', label: 'My Examinations' },
   { to: '/student/results', label: 'My Results' },
+  { to: '/student/progress', label: 'My Progress' },
   { to: '/student/profile', label: 'Profile' },
 ];

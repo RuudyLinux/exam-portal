@@ -30,6 +30,9 @@ const envSchema = z.object({
 
   UPLOAD_DIR: z.string().default('./uploads'),
   BACKUP_DIR: z.string().default('./backups'),
+  /** Where generated PDF / Excel / CSV exports are kept until they expire. */
+  EXPORT_DIR: z.string().default('./exports'),
+  EXPORT_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(24),
   /** Days a nightly backup is kept. Manual, pre-exam and pre-restore backups are never pruned automatically. */
   BACKUP_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(14),
   /** pg_dump / pg_restore, when they are not on PATH. Must be the same major version as the server, or newer. */

@@ -11,6 +11,8 @@ coverage/
 
 uploads/
 backups/
+/exports/
+/apps/api/exports/
 certs/
 *.seb
 

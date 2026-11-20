@@ -1,5 +1,7 @@
 import type {
   AuthenticatedUser,
+  CreateExportInput,
+  ExportJobView,
   SaveResponseInput,
   SessionClock,
   SessionStatusValue,
@@ -299,6 +301,7 @@ export interface ExamDetail extends Omit<ExamListRow, 'createdBy'> {
   allowBackNavigation: boolean;
   resultVisibility: 'IMMEDIATE' | 'AFTER_WINDOW' | 'MANUAL' | 'HIDDEN';
   showCorrectAnswers: boolean;
+  showLeaderboard: boolean;
   requireSeb: boolean;
   cancelReason: string | null;
   blueprintRules: ExamRule[];
@@ -568,6 +571,8 @@ export interface StudentResultRow {
 
 export interface StudentResultDetail {
   sessionId: string;
+  examId: string;
+  leaderboardAvailable: boolean;
   examName: string;
   attemptNo: number;
   correctCount: number;
@@ -784,4 +789,163 @@ export const securityEvents = {
   }) => apiFetch<Paginated<SecurityEventRow>>(`/security-events${qs({ ...params })}`),
   review: (id: string, outcome: string, note: string) =>
     apiFetch<unknown>(`/security-events/${id}/review`, { method: 'POST', body: { outcome, note } }),
+};
+
+// ── analytics and exports ───────────────────────────────────────────────────
+
+export interface ExamAnalytics {
+  exam: {
+    id: string;
+    name: string;
+    status: string;
+    totalMarks: number;
+    passMarks: number;
+    durationMinutes: number;
+  };
+  participation: {
+    eligible: number;
+    started: number;
+    completed: number;
+    terminated: number;
+    notStarted: number;
+    participationPct: number | null;
+  };
+  scores: {
+    mean: number | null;
+    median: number | null;
+    stddev: number | null;
+    min: number | null;
+    max: number | null;
+    passed: number;
+    passPct: number | null;
+    avgPercentage: number | null;
+    bands: number[];
+  };
+  time: { avgSec: number | null; medianSec: number | null; durationSec: number; bands: number[] };
+  subjects: {
+    subjectId: number;
+    code: string;
+    name: string;
+    avgMarks: number;
+    maxMarks: number;
+    avgPercentage: number | null;
+  }[];
+  batches: {
+    batchId: number;
+    name: string;
+    n: number;
+    mean: number;
+    avgPercentage: number;
+    passed: number;
+  }[];
+  difficulty: {
+    difficulty: string;
+    shown: number;
+    correct: number;
+    partial: number;
+    wrong: number;
+    unanswered: number;
+    accuracy: number | null;
+  }[];
+}
+
+export interface QuestionAnalytics {
+  questionId: string;
+  subject: string | null;
+  difficulty: string | null;
+  body: string;
+  type: string;
+  shown: number;
+  correct: number;
+  partial: number;
+  wrong: number;
+  unanswered: number;
+  accuracy: number | null;
+  avgTimeSec: number | null;
+  discrimination: number | null;
+  keyCorrected: boolean;
+  options: {
+    optionId: string;
+    body: string;
+    isKey: boolean;
+    chosen: number;
+    share: number | null;
+  }[];
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  studentId: string;
+  studentCode: string;
+  name: string;
+  batch: string | null;
+  marks: number;
+  maxMarks: number;
+  percentage: number;
+}
+
+export interface Overview {
+  exams: Record<string, number>;
+  students: number;
+  questions: Record<string, number>;
+  sittingNow: number;
+  trend: {
+    examId: string;
+    name: string;
+    date: string;
+    eligible: number;
+    completed: number;
+    avgPercentage: number | null;
+    passPct: number | null;
+  }[];
+}
+
+export interface StudentProgress {
+  history: {
+    examId: string;
+    name: string;
+    date: string;
+    marks: number;
+    maxMarks: number;
+    percentage: number;
+    passed: boolean;
+  }[];
+  subjects: { code: string; name: string; percentage: number | null; exams: number }[];
+  average: number | null;
+}
+
+export interface StudentLeaderboard {
+  top: {
+    rank: number;
+    name: string;
+    batch: string | null;
+    marks: number;
+    maxMarks: number;
+    percentage: number;
+    isMe: boolean;
+  }[];
+  me: { rank: number; marks: number; maxMarks: number; percentage: number } | null;
+  counted: number;
+}
+
+export const analytics = {
+  overview: () => apiFetch<Overview>('/analytics/overview'),
+  exam: (examId: string) => apiFetch<ExamAnalytics>(`/analytics/exams/${examId}`),
+  questions: (examId: string) =>
+    apiFetch<QuestionAnalytics[]>(`/analytics/exams/${examId}/questions`),
+  leaderboard: (examId: string, limit = 20) =>
+    apiFetch<LeaderboardEntry[]>(`/analytics/exams/${examId}/leaderboard${qs({ limit })}`),
+};
+
+export const studentAnalytics = {
+  mine: () => apiFetch<StudentProgress>('/student/analytics'),
+  leaderboard: (examId: string, limit = 20) =>
+    apiFetch<StudentLeaderboard>(`/student/leaderboard/${examId}${qs({ limit })}`),
+};
+
+export const exportJobs = {
+  create: (body: CreateExportInput) =>
+    apiFetch<ExportJobView>('/exports', { method: 'POST', body }),
+  get: (id: string) => apiFetch<ExportJobView>(`/exports/${id}`),
+  download: (id: string) => apiDownload(`/exports/${id}/download`),
 };

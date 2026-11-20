@@ -384,6 +384,7 @@ export class ResultsService {
 
     return {
       sessionId: session.id.toString(),
+      examId: session.examId.toString(),
       examName: session.exam.name,
       attemptNo: session.attemptNo,
       correctCount: result.correctCount,
@@ -393,6 +394,7 @@ export class ResultsService {
       maxMarks: Number(result.maxMarks),
       percentage: Number(result.percentage),
       passed: result.passed,
+      leaderboardAvailable: final && session.exam.showLeaderboard,
       rank: final ? result.rank : null,
       percentile: final && result.percentile !== null ? Number(result.percentile) : null,
       timeTakenSec: result.timeTakenSec,
@@ -428,13 +430,18 @@ export class ResultsService {
 
   // ── export ───────────────────────────────────────────────────────────────
 
-  /** CSV of the results the caller may see. Cells are escaped, and formulas neutralized. */
-  async exportCsv(user: AuthenticatedUser, examId: bigint): Promise<string> {
-    const rows = await this.prisma.examResult.findMany({
+  /** The results the caller may see, best-ranked first. Shared by the CSV and background exports. */
+  async exportRows(user: AuthenticatedUser, examId: bigint) {
+    return this.prisma.examResult.findMany({
       where: { AND: [{ examId }, await this.visibleStudents(user, examId)] },
       select: ROW_SELECT,
       orderBy: [{ rank: { sort: 'asc', nulls: 'last' } }, { marksObtained: 'desc' }],
     });
+  }
+
+  /** CSV of the results the caller may see. Cells are escaped, and formulas neutralized. */
+  async exportCsv(user: AuthenticatedUser, examId: bigint): Promise<string> {
+    const rows = await this.exportRows(user, examId);
 
     // A cell starting with = + - @ is read as a formula by spreadsheet software.
     // Names are typed by humans, so they are prefixed rather than trusted.

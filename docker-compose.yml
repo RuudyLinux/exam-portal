@@ -55,10 +55,12 @@ services:
       PUBLIC_PORT: ${PUBLIC_PORT:-3000}
       UPLOAD_DIR: /app/uploads
       BACKUP_DIR: /backups
+      EXPORT_DIR: /exports
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
     volumes:
       - ./uploads:/app/uploads
       - ./backups:/backups
+      - ./exports:/exports
     # No `ports:` — only nginx talks to the API.
 
   web:

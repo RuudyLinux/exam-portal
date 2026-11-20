@@ -190,7 +190,7 @@ A dump copied into `./backups` from another server appears in the list automatic
 
 ## 9. What has and has not been verified
 
-**Verified by automated tests** (against a real PostgreSQL and the real application): SEB enforcement as described in §5.4; the `.seb` generator's output; network analysis; backups, their verification, retention, path safety and adoption; the restore drill, including the audit-table protections surviving a restore; the guard that refuses a restore while a student is sitting.
+**Verified by automated tests** (against a real PostgreSQL and the real application): SEB enforcement as described in §5.4; the `.seb` generator's output; network analysis; backups, their verification, retention, path safety and adoption; the restore drill, including the audit-table protections surviving a restore; the guard that refuses a restore while a student is sitting; analytics figures against hand arithmetic; a 300-student export to PDF, Excel and CSV while the API keeps answering (see `docs/analytics.md`).
 
 **Not verified in development, and needing a first run on real hardware:**
 

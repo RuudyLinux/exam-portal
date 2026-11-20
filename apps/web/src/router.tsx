@@ -31,6 +31,11 @@ import { StudentExamsPage } from './features/student/StudentExamsPage';
 import { ExamInstructionsPage } from './features/student/ExamInstructionsPage';
 import { SubmissionPage } from './features/student/SubmissionPage';
 import { StudentDashboard } from './features/student/StudentDashboard';
+import { ExamAnalyticsPage } from './features/analytics/ExamAnalyticsPage';
+import {
+  StudentLeaderboardPage,
+  StudentProgressPage,
+} from './features/student/StudentProgressPages';
 
 /*
  * Four route trees (docs/01 §4). The exam runner is lazy-loaded into its own
@@ -74,6 +79,7 @@ const router = createBrowserRouter([
       { path: 'monitoring/:examId', element: <ExamMonitorPage /> },
       { path: 'results', element: <ResultsPage /> },
       { path: 'results/:examId', element: <ExamResultsPage /> },
+      { path: 'results/:examId/analytics', element: <ExamAnalyticsPage /> },
       { path: 'security', element: <SecurityEventsPage /> },
       { path: 'system', element: <SystemPage /> },
     ],
@@ -99,6 +105,7 @@ const router = createBrowserRouter([
       { path: 'security', element: <SecurityEventsPage /> },
       { path: 'results', element: <ResultsPage /> },
       { path: 'results/:examId', element: <ExamResultsPage /> },
+      { path: 'results/:examId/analytics', element: <ExamAnalyticsPage /> },
     ],
   },
 
@@ -117,6 +124,8 @@ const router = createBrowserRouter([
       { path: 'results', element: <StudentResultsPage /> },
       { path: 'results/:sessionId', element: <StudentResultDetailPage /> },
       { path: 'results/:sessionId/review', element: <StudentReviewPage /> },
+      { path: 'progress', element: <StudentProgressPage /> },
+      { path: 'leaderboard/:examId', element: <StudentLeaderboardPage /> },
       { path: 'profile', element: soon('Profile', 'Phase 2') },
     ],
   },

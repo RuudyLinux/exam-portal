@@ -30,7 +30,7 @@ COPY --from=build /app/apps/api/package.json ./apps/api/
 RUN apk add --no-cache postgresql16-client
 
 WORKDIR /app/apps/api
-RUN mkdir -p /app/uploads /backups
+RUN mkdir -p /app/uploads /backups /exports
 
 EXPOSE 4000
 # Migrations are applied on boot so a lab install is a single command. `deploy`

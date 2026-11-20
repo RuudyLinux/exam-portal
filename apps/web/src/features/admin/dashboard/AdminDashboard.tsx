@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Card, CardHeader, PageHeader, StatCard } from '../../../components/ui';
+import { PageHeader, StatCard } from '../../../components/ui';
+import { OverviewPanel } from '../../analytics/OverviewPanel';
 import { academics, staff, students } from '../../../lib/endpoints';
 import { useSession } from '../../auth/useAuth';
 
@@ -32,16 +33,7 @@ export function AdminDashboard() {
         <StatCard label="Questions in bank" value={questionCount} />
       </div>
 
-      <Card>
-        <CardHeader title="Examinations" />
-        <div className="p-5">
-          <Alert tone="info" title="Not built yet">
-            Examination creation, the question bank, live monitoring and results arrive in Phases
-            2&ndash;8. The counters above are live; everything examination-related is still
-            scheduled work.
-          </Alert>
-        </div>
-      </Card>
+      <OverviewPanel base="/admin" />
     </>
   );
 }

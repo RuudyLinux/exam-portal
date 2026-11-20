@@ -12,5 +12,6 @@ import { ResultsService } from './results.service';
   imports: [ExamSessionModule],
   controllers: [ResultsController, ExamResultsController, StudentResultsController],
   providers: [ResultsService, ResultsAdminService],
+  exports: [ResultsService],
 })
 export class ResultsModule {}
