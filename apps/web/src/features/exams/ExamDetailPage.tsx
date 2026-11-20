@@ -1,0 +1,575 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Table,
+  Td,
+  TextField,
+  Th,
+} from '../../components/ui';
+import { RichText } from '../../components/RichText';
+import { ApiError } from '../../lib/api';
+import {
+  academics,
+  exams,
+  questionImageUrl,
+  students,
+  type ExamDetail,
+  type ExamPreview,
+} from '../../lib/endpoints';
+import { hasPermission, useSession } from '../auth/useAuth';
+import { BlueprintBuilder, type RuleDraft } from './BlueprintBuilder';
+import { STATUS_TONE, formatWindow, titleCase, useExamBase } from './ExamsPage';
+
+const asDrafts = (e: ExamDetail): RuleDraft[] =>
+  e.blueprintRules.map((r) => ({
+    subjectId: String(r.subjectId),
+    chapterId: r.chapterId ? String(r.chapterId) : '',
+    difficulty: r.difficulty ?? '',
+    questionCount: String(r.questionCount),
+    marksOverride: r.marksOverride ? String(Number(r.marksOverride)) : '',
+    negativeOverride: r.negativeOverride === null ? '' : String(Number(r.negativeOverride)),
+  }));
+
+const errorText = (err: unknown): string | null =>
+  err instanceof ApiError ? err.message : err ? 'Something went wrong.' : null;
+
+export function ExamDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const { user } = useSession();
+  const base = useExamBase();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const can = (code: string) => hasPermission(user, code);
+
+  const [previewing, setPreviewing] = useState<ExamPreview | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+
+  const exam = useQuery({ queryKey: ['exam', id], queryFn: () => exams.get(id!) });
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['exam', id] });
+    void queryClient.invalidateQueries({ queryKey: ['exams'] });
+    void queryClient.invalidateQueries({ queryKey: ['eligible', id] });
+  };
+
+  const preview = useMutation({ mutationFn: () => exams.preview(id!), onSuccess: setPreviewing });
+  const publish = useMutation({ mutationFn: () => exams.publish(id!), onSuccess: refresh });
+  const remove = useMutation({
+    mutationFn: () => exams.remove(id!),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['exams'] });
+      navigate(base);
+    },
+  });
+
+  if (exam.isLoading) return <EmptyState title="Loading exam…" />;
+  if (!exam.data)
+    return (
+      <EmptyState
+        title="Exam not found"
+        hint="It may have been deleted, or it is not yours to see."
+      />
+    );
+
+  const e = exam.data;
+  const isDraft = e.status === 'DRAFT';
+  const open = e.status === 'DRAFT' || e.status === 'PUBLISHED';
+  const problems =
+    publish.error instanceof ApiError
+      ? (publish.error.details?.problems as string[] | undefined)
+      : undefined;
+
+  return (
+    <>
+      <PageHeader
+        title={e.name}
+        description={e.description ?? undefined}
+        action={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Badge tone={STATUS_TONE[e.status]}>{titleCase(e.status)}</Badge>
+            {isDraft && can('exam.edit') ? (
+              <Link to={`${base}/${e.id}/edit`}>
+                <Button variant="secondary">Edit</Button>
+              </Link>
+            ) : null}
+            <Button
+              variant="secondary"
+              loading={preview.isPending}
+              onClick={() => preview.mutate()}
+            >
+              Preview paper
+            </Button>
+            {isDraft && can('exam.publish') ? (
+              <Button
+                loading={publish.isPending}
+                onClick={() => {
+                  if (
+                    window.confirm('Publish this exam? Its blueprint and marking will be locked.')
+                  ) {
+                    publish.mutate();
+                  }
+                }}
+              >
+                Publish
+              </Button>
+            ) : null}
+            {open && user?.role === 'ADMIN' ? (
+              <Button variant="danger" onClick={() => setCancelOpen(true)}>
+                Cancel exam
+              </Button>
+            ) : null}
+            {isDraft && user?.role === 'ADMIN' ? (
+              <Button
+                variant="ghost"
+                loading={remove.isPending}
+                onClick={() => window.confirm('Delete this draft permanently?') && remove.mutate()}
+              >
+                Delete
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
+
+      <div className="flex flex-col gap-5">
+        {e.status === 'CANCELLED' ? (
+          <Alert tone="danger" title="This exam was cancelled">
+            {e.cancelReason}
+          </Alert>
+        ) : null}
+        {publish.error ? (
+          <Alert tone="danger" title={errorText(publish.error) ?? undefined}>
+            {problems && problems.length > 1 ? (
+              <ul className="mt-1 list-disc pl-5">
+                {problems.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+            ) : null}
+          </Alert>
+        ) : null}
+        {errorText(preview.error) ? <Alert tone="danger">{errorText(preview.error)}</Alert> : null}
+        {errorText(remove.error) ? <Alert tone="danger">{errorText(remove.error)}</Alert> : null}
+
+        <Card>
+          <CardHeader title="Summary" />
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 p-5 text-sm sm:grid-cols-4">
+            {[
+              ['Window', formatWindow(e.windowStart, e.windowEnd)],
+              ['Duration', `${e.durationMinutes} minutes`],
+              ['Questions', e.totalQuestions],
+              ['Total marks', `${Number(e.totalMarks)} (pass ${Number(e.passMarks)})`],
+              ['Marking', `+${Number(e.defaultMarks)} / −${Number(e.defaultNegativeMarks)}`],
+              ['Attempts', e.maxAttempts],
+              ['Results', titleCase(e.resultVisibility.replace('_', ' '))],
+              ['Students', e._count.eligibleStudents],
+            ].map(([k, v]) => (
+              <div key={String(k)}>
+                <dt className="text-ink-subtle text-xs uppercase">{k}</dt>
+                <dd className="text-ink mt-0.5">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title="Paper blueprint"
+            action={open ? <RecheckButton id={e.id} /> : undefined}
+          />
+          <div className="p-5">
+            <BlueprintBuilder
+              rows={asDrafts(e)}
+              onChange={() => undefined}
+              defaultMarks={Number(e.defaultMarks)}
+              readOnly
+            />
+          </div>
+        </Card>
+
+        <AssignmentCard exam={e} canAssign={can('exam.assign') && open} onSaved={refresh} />
+      </div>
+
+      {previewing ? (
+        <PreviewDialog preview={previewing} onClose={() => setPreviewing(null)} />
+      ) : null}
+      {cancelOpen ? (
+        <CancelDialog
+          examId={e.id}
+          onClose={() => setCancelOpen(false)}
+          onDone={() => {
+            setCancelOpen(false);
+            refresh();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function RecheckButton({ id }: { id: string }) {
+  const [result, setResult] = useState<string | null>(null);
+  const check = useMutation({
+    mutationFn: () => exams.validate(id),
+    onSuccess: (r) =>
+      setResult(
+        r.feasible
+          ? 'The question bank can still build this paper.'
+          : r.rules
+              .map((x) => x.message)
+              .filter(Boolean)
+              .join(' '),
+      ),
+  });
+  return (
+    <div className="flex items-center gap-3">
+      {result ? <span className="text-ink-muted text-xs">{result}</span> : null}
+      <Button
+        variant="secondary"
+        size="sm"
+        loading={check.isPending}
+        onClick={() => check.mutate()}
+      >
+        Re-check question bank
+      </Button>
+    </div>
+  );
+}
+
+function AssignmentCard({
+  exam,
+  canAssign,
+  onSaved,
+}: {
+  exam: ExamDetail;
+  canAssign: boolean;
+  onSaved: () => void;
+}) {
+  const classes = useQuery({ queryKey: ['classes'], queryFn: academics.classes });
+  const batches = useQuery({ queryKey: ['batches', 'all'], queryFn: () => academics.batches() });
+  const [selected, setSelected] = useState<Set<string>>(
+    () => new Set(exam.assignments.map((a) => `${a.targetType}:${a.targetId}`)),
+  );
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+
+  const found = useQuery({
+    queryKey: ['students', 'pick', search],
+    queryFn: () => students.list({ q: search, limit: 6 }),
+    enabled: search.trim().length >= 2 && canAssign,
+  });
+  const eligible = useQuery({
+    queryKey: ['eligible', exam.id, page, exam.status],
+    queryFn: () => exams.eligible(exam.id, page),
+  });
+
+  const save = useMutation({
+    mutationFn: () =>
+      exams.setAssignments(
+        exam.id,
+        [...selected].map((k) => {
+          const [type, id] = k.split(':');
+          return { type: type!, id: id! };
+        }),
+      ),
+    onSuccess: onSaved,
+  });
+
+  const toggle = (key: string) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  const individuals = [...selected].filter((k) => k.startsWith('STUDENT:'));
+  const total = eligible.data?.meta.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / 50));
+
+  return (
+    <Card>
+      <CardHeader
+        title="Who can take this exam"
+        action={
+          canAssign ? (
+            <Button size="sm" loading={save.isPending} onClick={() => save.mutate()}>
+              Save assignment
+            </Button>
+          ) : undefined
+        }
+      />
+      <div className="grid grid-cols-1 gap-6 p-5 lg:grid-cols-2">
+        <div className="flex flex-col gap-4">
+          {errorText(save.error) ? <Alert tone="danger">{errorText(save.error)}</Alert> : null}
+
+          {renderClassPicker(classes.data, selected, toggle, canAssign)}
+
+          <fieldset>
+            <legend className="text-ink mb-2 text-sm font-medium">Batches</legend>
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {batches.data?.map((b) => (
+                <label key={b.id} className="text-ink flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    disabled={!canAssign}
+                    checked={selected.has(`BATCH:${b.id}`)}
+                    onChange={() => toggle(`BATCH:${b.id}`)}
+                  />
+                  {b.class.name} · {b.name}
+                </label>
+              ))}
+              {batches.data?.length === 0 ? (
+                <p className="text-ink-subtle text-sm">No batches yet.</p>
+              ) : null}
+            </div>
+          </fieldset>
+
+          {canAssign ? (
+            <div className="flex flex-col gap-2">
+              <TextField
+                label="Add individual students"
+                placeholder="Type a name or student ID"
+                value={search}
+                onChange={(ev) => setSearch(ev.target.value)}
+              />
+              {found.data?.data.map((s) => (
+                <div key={s.id} className="text-ink flex items-center justify-between text-sm">
+                  <span>
+                    {s.user.fullName} <span className="text-ink-subtle">({s.studentCode})</span>
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={selected.has(`STUDENT:${s.id}`)}
+                    onClick={() => toggle(`STUDENT:${s.id}`)}
+                  >
+                    {selected.has(`STUDENT:${s.id}`) ? 'Added' : 'Add'}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {individuals.length > 0 ? (
+            <p className="text-ink-muted text-sm">
+              {individuals.length} individual student{individuals.length === 1 ? '' : 's'} added.{' '}
+              {canAssign ? (
+                <button
+                  className="text-brand underline"
+                  onClick={() =>
+                    setSelected((s) => new Set([...s].filter((k) => !k.startsWith('STUDENT:'))))
+                  }
+                >
+                  Clear
+                </button>
+              ) : null}
+            </p>
+          ) : null}
+        </div>
+
+        <div>
+          <p className="text-ink mb-2 text-sm font-medium">
+            Eligible students ({total}){' '}
+            {exam.status === 'DRAFT' ? (
+              <span className="text-ink-subtle font-normal">— from the saved assignment</span>
+            ) : (
+              <span className="text-ink-subtle font-normal">— frozen at publish</span>
+            )}
+          </p>
+          <div className="border-border rounded-control max-h-72 overflow-y-auto border">
+            {total === 0 ? (
+              <p className="text-ink-subtle p-4 text-sm">Nobody yet.</p>
+            ) : (
+              <Table
+                head={
+                  <tr>
+                    <Th>ID</Th>
+                    <Th>Name</Th>
+                    <Th>Batch</Th>
+                  </tr>
+                }
+              >
+                {eligible.data!.data.map((s) => (
+                  <tr key={s.id}>
+                    <Td className="font-mono text-xs">{s.studentCode}</Td>
+                    <Td>{s.user.fullName}</Td>
+                    <Td>{s.batch?.name ?? '—'}</Td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </div>
+          {pages > 1 ? (
+            <div className="text-ink-muted mt-2 flex items-center justify-between text-xs">
+              <span>
+                Page {page} of {pages}
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => p - 1)}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={page >= pages}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/** Whole-class checkboxes. Staff cannot assign classes, so the section is hidden for them by the server's 403. */
+function renderClassPicker(
+  classes: { id: number; name: string; academicYear: string }[] | undefined,
+  selected: Set<string>,
+  toggle: (key: string) => void,
+  canAssign: boolean,
+) {
+  return (
+    <fieldset>
+      <legend className="text-ink mb-2 text-sm font-medium">Whole classes</legend>
+      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+        {classes?.map((c) => (
+          <label key={c.id} className="text-ink flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              disabled={!canAssign}
+              checked={selected.has(`CLASS:${c.id}`)}
+              onChange={() => toggle(`CLASS:${c.id}`)}
+            />
+            {c.name} <span className="text-ink-subtle">({c.academicYear})</span>
+          </label>
+        ))}
+        {classes?.length === 0 ? <p className="text-ink-subtle text-sm">No classes yet.</p> : null}
+      </div>
+    </fieldset>
+  );
+}
+
+function PreviewDialog({ preview, onClose }: { preview: ExamPreview; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Paper preview"
+        className="rounded-card bg-surface flex max-h-[90vh] w-full max-w-3xl flex-col"
+      >
+        <header className="border-border flex items-center justify-between border-b px-5 py-3.5">
+          <div>
+            <h2 className="text-ink text-sm font-semibold">Sample paper</h2>
+            <p className="text-ink-subtle text-xs">
+              A throwaway draw: {preview.questions.length} questions, {preview.totalMarks} marks.
+              Correct answers are highlighted for you only. Nothing was saved.
+            </p>
+          </div>
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            Close
+          </Button>
+        </header>
+        <ol className="flex-1 divide-y overflow-y-auto">
+          {preview.questions.map((q) => (
+            <li key={q.questionId} className="p-5">
+              <p className="text-ink-subtle mb-2 text-xs">
+                Q{q.position} · {q.subject.code} · +{q.marks} / −{q.negativeMarks}
+              </p>
+              <RichText text={q.body} />
+              {q.imagePath ? (
+                <img
+                  src={questionImageUrl(q.imagePath)}
+                  alt=""
+                  className="rounded-control border-border mt-3 max-h-48 border"
+                />
+              ) : null}
+              <ol className="mt-3 flex flex-col gap-1.5">
+                {q.options.map((o, i) => (
+                  <li
+                    key={o.id}
+                    className={`rounded-control flex gap-2 border px-3 py-1.5 ${o.isCorrect ? 'border-success bg-success-subtle' : 'border-border'}`}
+                  >
+                    <span className="text-ink-muted text-sm">{String.fromCharCode(65 + i)}.</span>
+                    <RichText text={o.body} />
+                  </li>
+                ))}
+              </ol>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+function CancelDialog({
+  examId,
+  onClose,
+  onDone,
+}: {
+  examId: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [reason, setReason] = useState('');
+  const cancel = useMutation({ mutationFn: () => exams.cancel(examId, reason), onSuccess: onDone });
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Cancel exam"
+        className="rounded-card bg-surface w-full max-w-md p-5"
+      >
+        <h2 className="text-ink mb-1 text-sm font-semibold">Cancel this exam?</h2>
+        <p className="text-ink-muted mb-4 text-sm">
+          Students will no longer be able to start it. This cannot be undone, and the reason is
+          recorded.
+        </p>
+        <TextField
+          label="Reason"
+          required
+          value={reason}
+          onChange={(ev) => setReason(ev.target.value)}
+        />
+        {errorText(cancel.error) ? (
+          <div className="mt-3">
+            <Alert tone="danger">{errorText(cancel.error)}</Alert>
+          </div>
+        ) : null}
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            Keep exam
+          </Button>
+          <Button
+            variant="danger"
+            loading={cancel.isPending}
+            disabled={reason.trim().length < 5}
+            onClick={() => cancel.mutate()}
+          >
+            Cancel exam
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

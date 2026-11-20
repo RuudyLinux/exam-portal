@@ -11,6 +11,9 @@ import { StudentsPage } from './features/admin/students/StudentsPage';
 import { StaffPage } from './features/admin/staff/StaffPage';
 import { AcademicsPage } from './features/admin/academics/AcademicsPage';
 import { QuestionBankPage } from './features/questions/QuestionBankPage';
+import { ExamsPage } from './features/exams/ExamsPage';
+import { ExamEditorPage } from './features/exams/ExamEditorPage';
+import { ExamDetailPage } from './features/exams/ExamDetailPage';
 import { StaffDashboard } from './features/staff/StaffDashboard';
 import { StudentDashboard } from './features/student/StudentDashboard';
 
@@ -46,7 +49,10 @@ const router = createBrowserRouter([
       { path: 'staff', element: <StaffPage /> },
       { path: 'academics', element: <AcademicsPage /> },
       { path: 'questions', element: <QuestionBankPage /> },
-      { path: 'exams', element: soon('Examinations', 'Phase 3') },
+      { path: 'exams', element: <ExamsPage /> },
+      { path: 'exams/new', element: <ExamEditorPage /> },
+      { path: 'exams/:id', element: <ExamDetailPage /> },
+      { path: 'exams/:id/edit', element: <ExamEditorPage /> },
       { path: 'monitoring', element: soon('Live Monitoring', 'Phase 7') },
       { path: 'results', element: soon('Results', 'Phase 5') },
       { path: 'security', element: soon('Security Events', 'Phase 7') },
@@ -65,7 +71,10 @@ const router = createBrowserRouter([
       { index: true, element: <StaffDashboard /> },
       { path: 'students', element: <StudentsPage /> },
       { path: 'questions', element: <QuestionBankPage /> },
-      { path: 'exams', element: soon('Examinations', 'Phase 3') },
+      { path: 'exams', element: <ExamsPage /> },
+      { path: 'exams/new', element: <ExamEditorPage /> },
+      { path: 'exams/:id', element: <ExamDetailPage /> },
+      { path: 'exams/:id/edit', element: <ExamEditorPage /> },
       { path: 'monitoring', element: soon('Live Monitoring', 'Phase 7') },
       { path: 'results', element: soon('Results', 'Phase 5') },
     ],

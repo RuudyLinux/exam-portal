@@ -248,3 +248,122 @@ export const questions = {
 };
 
 export const questionImageUrl = (name: string): string => `/api/v1/media/questions/${name}`;
+
+// ── examinations ────────────────────────────────────────────────────────────
+
+export type ExamStatusValue = 'DRAFT' | 'PUBLISHED' | 'LIVE' | 'CLOSED' | 'CANCELLED';
+
+export interface ExamListRow {
+  id: string;
+  name: string;
+  type: string;
+  status: ExamStatusValue;
+  durationMinutes: number;
+  windowStart: string;
+  windowEnd: string;
+  totalQuestions: number;
+  totalMarks: string;
+  createdBy: { id: string; fullName: string };
+  _count: { eligibleStudents: number };
+}
+
+export interface ExamRule {
+  id?: string;
+  subjectId: number;
+  chapterId: number | null;
+  difficulty: 'EASY' | 'MEDIUM' | 'HARD' | null;
+  questionCount: number;
+  marksOverride: string | null;
+  negativeOverride: string | null;
+  subject?: { id: number; code: string; name: string };
+  chapter?: { id: number; name: string } | null;
+}
+
+export interface ExamDetail extends Omit<ExamListRow, 'createdBy'> {
+  description: string | null;
+  instructions: string | null;
+  maxAttempts: number;
+  passMarks: string;
+  defaultMarks: string;
+  defaultNegativeMarks: string;
+  multiCorrectPolicy: 'ALL_OR_NOTHING' | 'PARTIAL_CREDIT';
+  randomizeQuestions: boolean;
+  randomizeOptions: boolean;
+  allowBackNavigation: boolean;
+  resultVisibility: 'IMMEDIATE' | 'AFTER_WINDOW' | 'MANUAL' | 'HIDDEN';
+  showCorrectAnswers: boolean;
+  requireSeb: boolean;
+  cancelReason: string | null;
+  blueprintRules: ExamRule[];
+  assignments: { id: string; targetType: 'STUDENT' | 'BATCH' | 'CLASS'; targetId: string }[];
+  _count: { eligibleStudents: number; sessions: number };
+}
+
+export interface RuleCheckRow {
+  index: number;
+  requested: number;
+  available: number;
+  assigned: number;
+  ok: boolean;
+  message: string | null;
+}
+
+export interface BlueprintCheckResult {
+  feasible: boolean;
+  totalQuestions: number;
+  totalMarks: number;
+  rules: RuleCheckRow[];
+}
+
+export interface ExamPreview {
+  seed: string;
+  totalMarks: number;
+  questions: {
+    position: number;
+    questionId: string;
+    marks: number;
+    negativeMarks: number;
+    body: string;
+    imagePath: string | null;
+    type: string;
+    subject: { code: string; name: string };
+    options: { id: string; body: string; isCorrect: boolean }[];
+  }[];
+}
+
+export interface EligibleStudent {
+  id: string;
+  studentCode: string;
+  rollNo: string | null;
+  batch: { id: number; name: string } | null;
+  user: { fullName: string };
+}
+
+export const exams = {
+  list: (params: { page?: number; limit?: number; q?: string; status?: string }) =>
+    apiFetch<Paginated<ExamListRow>>(`/exams${qs({ ...params })}`),
+  get: (id: string) => apiFetch<ExamDetail>(`/exams/${id}`),
+  create: (body: unknown) => apiFetch<ExamDetail>('/exams', { method: 'POST', body }),
+  update: (id: string, body: unknown) =>
+    apiFetch<ExamDetail>(`/exams/${id}`, { method: 'PATCH', body }),
+  remove: (id: string) => apiFetch<void>(`/exams/${id}`, { method: 'DELETE' }),
+  setBlueprint: (id: string, rules: unknown[]) =>
+    apiFetch<ExamDetail>(`/exams/${id}/blueprint`, { method: 'PUT', body: { rules } }),
+  checkRules: (rules: unknown[], defaultMarks: number) =>
+    apiFetch<BlueprintCheckResult>('/exams/blueprint/check', {
+      method: 'POST',
+      body: { rules, defaultMarks },
+    }),
+  validate: (id: string) =>
+    apiFetch<BlueprintCheckResult>(`/exams/${id}/blueprint/validate`, { method: 'POST' }),
+  setAssignments: (id: string, targets: { type: string; id: string }[]) =>
+    apiFetch<unknown>(`/exams/${id}/assignments`, { method: 'PUT', body: { targets } }),
+  eligible: (id: string, page = 1) =>
+    apiFetch<Paginated<EligibleStudent>>(`/exams/${id}/eligible-students${qs({ page })}`),
+  preview: (id: string) => apiFetch<ExamPreview>(`/exams/${id}/preview`, { method: 'POST' }),
+  publish: (id: string) => apiFetch<ExamDetail>(`/exams/${id}/publish`, { method: 'POST' }),
+  cancel: (id: string, reason: string) =>
+    apiFetch<ExamDetail>(`/exams/${id}/cancel`, { method: 'POST', body: { reason } }),
+};
+
+export const allChapters = () => apiFetch<ChapterRow[]>('/chapters');
