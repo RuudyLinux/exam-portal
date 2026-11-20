@@ -82,6 +82,12 @@ export function ExamInstructionsPage() {
         {e.phase === 'UPCOMING' ? (
           <Alert tone="info">This exam opens on {fmt.format(new Date(e.windowStart))}.</Alert>
         ) : null}
+        {e.requireSeb ? (
+          <Alert tone="info" title="Safe Exam Browser required">
+            This exam must be taken in Safe Exam Browser, opened with the file your examiner gave
+            you. It will not start in an ordinary browser.
+          </Alert>
+        ) : null}
         {e.phase === 'COMPLETED' || e.phase === 'MISSED' ? (
           <Alert tone="warning">
             {e.phase === 'MISSED'

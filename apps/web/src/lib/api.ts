@@ -68,3 +68,55 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
 
   return payload as T;
 }
+
+/**
+ * A file download that needs the session and CSRF token, which a plain link
+ * cannot send for a POST. Errors come back in the same shape as apiFetch.
+ */
+export async function apiDownload(
+  path: string,
+  options: { method?: 'GET' | 'POST'; body?: unknown } = {},
+): Promise<{ blob: Blob; fileName: string | null }> {
+  const { method = 'GET', body } = options;
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (csrfToken && method !== 'GET') headers['X-CSRF-Token'] = csrfToken;
+
+  const res = await fetch(`${BASE}/api/v1${path}`, {
+    method,
+    headers,
+    credentials: 'include',
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    let err: ApiErrorBody['error'] | undefined;
+    try {
+      err = (JSON.parse(text) as ApiErrorBody).error;
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(
+      err?.code ?? 'INTERNAL_ERROR',
+      err?.message ?? 'Download failed.',
+      res.status,
+    );
+  }
+
+  const disposition = res.headers.get('content-disposition') ?? '';
+  const match = /filename="?([^";]+)"?/.exec(disposition);
+  return { blob: await res.blob(), fileName: match?.[1] ?? null };
+}
+
+/** Saves a downloaded blob through the browser's normal download flow. */
+export function saveBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

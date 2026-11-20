@@ -21,6 +21,8 @@ import {
   StudentResultsPage,
   StudentReviewPage,
 } from './features/student/StudentResultsPages';
+import { SystemPage } from './features/admin/system/SystemPage';
+import { SebCheckPage } from './features/seb/SebCheckPage';
 import { StaffDashboard } from './features/staff/StaffDashboard';
 import { StudentExamsPage } from './features/student/StudentExamsPage';
 import { ExamInstructionsPage } from './features/student/ExamInstructionsPage';
@@ -45,6 +47,8 @@ const router = createBrowserRouter([
   { path: '/staff/login', element: <StaffLoginPage /> },
   { path: '/student/login', element: <StudentLoginPage /> },
   { path: '/change-password', element: <ChangePasswordPage /> },
+  // Public: opened inside Safe Exam Browser on a lab machine to confirm it satisfies an exam.
+  { path: '/seb-check/:examId', element: <SebCheckPage /> },
 
   {
     path: '/admin',
@@ -67,7 +71,7 @@ const router = createBrowserRouter([
       { path: 'results', element: <ResultsPage /> },
       { path: 'results/:examId', element: <ExamResultsPage /> },
       { path: 'security', element: soon('Security Events', 'Phase 7') },
-      { path: 'system', element: soon('System', 'Phase 6') },
+      { path: 'system', element: <SystemPage /> },
     ],
   },
 

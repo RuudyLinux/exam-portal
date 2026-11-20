@@ -26,6 +26,7 @@ import {
 } from '../../lib/endpoints';
 import { hasPermission, useSession } from '../auth/useAuth';
 import { BlueprintBuilder, type RuleDraft } from './BlueprintBuilder';
+import { SebPanel } from './SebPanel';
 import { STATUS_TONE, formatWindow, titleCase, useExamBase } from './ExamsPage';
 
 const asDrafts = (e: ExamDetail): RuleDraft[] =>
@@ -196,6 +197,10 @@ export function ExamDetailPage() {
         </Card>
 
         <AssignmentCard exam={e} canAssign={can('exam.assign') && open} onSaved={refresh} />
+
+        {can('exam.seb_config') && open ? (
+          <SebPanel examId={e.id} requireSeb={e.requireSeb} />
+        ) : null}
       </div>
 
       {previewing ? (

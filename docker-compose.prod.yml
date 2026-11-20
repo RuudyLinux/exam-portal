@@ -1,0 +1,38 @@
+# Exam-day settings, layered on docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Nothing here changes behaviour; it makes the stack restart itself, keep its logs
+# bounded, and report whether it is actually serving.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '20m'
+    max-file: '5'
+
+services:
+  db:
+    restart: always
+    logging: *logging
+
+  api:
+    restart: always
+    logging: *logging
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4000/api/v1/health | grep -q "\"status\":\"ok\""']
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 40s
+
+  web:
+    restart: always
+    logging: *logging
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1/api/v1/health | grep -q "\"status\":\"ok\""']
+      interval: 15s
+      timeout: 5s
+      retries: 4

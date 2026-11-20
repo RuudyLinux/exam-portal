@@ -26,6 +26,9 @@ COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY --from=build /app/apps/api/prisma ./apps/api/prisma
 COPY --from=build /app/apps/api/package.json ./apps/api/
 
+# pg_dump and pg_restore for backups. Same major version as the database image.
+RUN apk add --no-cache postgresql16-client
+
 WORKDIR /app/apps/api
 RUN mkdir -p /app/uploads /backups
 

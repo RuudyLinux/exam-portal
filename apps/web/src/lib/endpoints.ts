@@ -12,7 +12,7 @@ import type {
   PermissionDef,
   UserRole,
 } from '@exam/shared';
-import { apiFetch } from './api';
+import { apiDownload, apiFetch } from './api';
 import type { SaveOutcome } from '../features/exam-runner/queue';
 
 const LOGIN_PATH: Record<UserRole, string> = {
@@ -611,4 +611,82 @@ export const studentResults = {
   list: () => apiFetch<StudentResultRow[]>('/student/results'),
   detail: (sessionId: string) => apiFetch<StudentResultDetail>(`/student/results/${sessionId}`),
   review: (sessionId: string) => apiFetch<ReviewQuestion[]>(`/student/results/${sessionId}/review`),
+};
+
+// ── system, backups and Safe Exam Browser ───────────────────────────────────
+
+export interface NetCheck {
+  level: 'ok' | 'info' | 'warn' | 'error';
+  message: string;
+}
+
+export interface NetworkReport {
+  interfaces: { name: string; address: string; netmask: string; mac: string }[];
+  studentUrl: string;
+  checks: NetCheck[];
+}
+
+export interface SystemHealth {
+  ok: boolean;
+  uptimeSec: number;
+  node: string;
+  database: { ok: boolean; latencyMs: number };
+  disks: {
+    backups: { path: string; freeGb: number; totalGb: number; usedPct: number } | null;
+    uploads: { path: string; freeGb: number; totalGb: number; usedPct: number } | null;
+  };
+  sessionsInProgress: number;
+  lastBackup: { at: string; kind: string; ageHours: number } | null;
+  warnings: string[];
+}
+
+export interface BackupRow {
+  id: string;
+  kind: 'MANUAL' | 'NIGHTLY' | 'PRE_EXAM' | 'PRE_RESTORE';
+  fileName: string;
+  sizeBytes: number | null;
+  createdAt: string;
+  exists: boolean;
+}
+
+export const system = {
+  health: () => apiFetch<SystemHealth>('/system/health'),
+  network: () => apiFetch<NetworkReport>('/system/network'),
+  backups: () => apiFetch<BackupRow[]>('/system/backups'),
+  createBackup: () => apiFetch<BackupRow>('/system/backups', { method: 'POST' }),
+  restore: (id: string, confirm: string) =>
+    apiFetch<{ restored: string; safetyBackup: string }>(`/system/backups/${id}/restore`, {
+      method: 'POST',
+      body: { confirm },
+    }),
+  downloadBackup: (id: string) => apiDownload(`/system/backups/${id}/download`),
+};
+
+export interface SebInfo {
+  requireSeb: boolean;
+  configKey: string | null;
+  browserExamKeys: string[];
+  startUrl: string;
+  probeUrl: string;
+  warnings: string[];
+}
+
+export interface SebProbe {
+  sebRequired: boolean;
+  keysConfigured: boolean;
+  verdict: 'OK' | 'MISSING_HEADERS' | 'KEY_MISMATCH' | 'NOT_CONFIGURED';
+  via: 'configKey' | 'browserExamKey' | null;
+  urlSeen: string;
+}
+
+export const seb = {
+  info: (examId: string) => apiFetch<SebInfo>(`/exams/${examId}/seb`),
+  setKeys: (examId: string, body: { configKey: string | null; browserExamKeys: string[] }) =>
+    apiFetch<{ configKey: string | null; browserExamKeys: string[] }>(`/exams/${examId}/seb`, {
+      method: 'PUT',
+      body,
+    }),
+  downloadConfig: (examId: string, quitPassword: string) =>
+    apiDownload(`/exams/${examId}/seb/config`, { method: 'POST', body: { quitPassword } }),
+  probe: (examId: string) => apiFetch<SebProbe>(`/seb/probe?examId=${encodeURIComponent(examId)}`),
 };
