@@ -30,7 +30,11 @@ async function bootstrap(): Promise<void> {
   });
 
   // Behind nginx: needed for correct client IPs in audit logs and rate limits.
-  app.getHttpAdapter().getInstance().set('trust proxy', 'loopback');
+  // nginx reaches the API from a private address (a container network or the same
+  // host), so those ranges are trusted to say who the real client was. Trusting
+  // only loopback would make every student look like one machine, and a lab would
+  // share one rate limit and one set of sign-in attempts.
+  app.getHttpAdapter().getInstance().set('trust proxy', 'loopback, linklocal, uniquelocal');
 
   app.enableShutdownHooks();
 

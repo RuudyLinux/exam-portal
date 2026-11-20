@@ -451,13 +451,17 @@ export class ExamSessionService {
 
   async heartbeat(sessionId: bigint) {
     const session = await this.load(sessionId);
+    const clock = async () => ({
+      ...(await this.clockFor(sessionId)),
+      securityEventCount: session.securityEventCount,
+    });
     if (session.status === 'IN_PROGRESS') {
       await this.prisma.examSession.update({
         where: { id: sessionId },
         data: { lastHeartbeatAt: new Date() },
       });
     }
-    return this.clockFor(sessionId);
+    return clock();
   }
 
   /**
@@ -503,7 +507,9 @@ export class ExamSessionService {
   async finalizeInTx(
     tx: Prisma.TransactionClient,
     sessionId: bigint,
-    status: 'SUBMITTED' | 'AUTO_SUBMITTED',
+    status: 'SUBMITTED' | 'AUTO_SUBMITTED' | 'TERMINATED',
+    /** The invigilator, when someone other than the student closed it. */
+    by?: bigint,
   ): Promise<boolean> {
     await tx.$queryRaw`SELECT id FROM exam_sessions WHERE id = ${sessionId} FOR UPDATE`;
     const session = await tx.examSession.findUniqueOrThrow({ where: { id: sessionId } });
@@ -518,6 +524,7 @@ export class ExamSessionService {
         // Time ran out: the submission is stamped at the deadline, not at whenever
         // the sweeper noticed, so time-taken is honest.
         submittedAt: status === 'AUTO_SUBMITTED' ? end : now,
+        ...(by === undefined ? {} : { submittedById: by }),
       },
     });
     await this.evaluation.evaluate(tx, sessionId);
@@ -569,7 +576,11 @@ export class ExamSessionService {
     };
 
     // The score is withheld until the exam's release rule says it is the student's.
-    if (session.result && ExamSessionService.resultsReleased(session.exam)) {
+    if (
+      session.result &&
+      session.status !== 'TERMINATED' &&
+      ExamSessionService.resultsReleased(session.exam)
+    ) {
       summary.result = {
         marksObtained: Number(session.result.marksObtained),
         maxMarks: Number(session.result.maxMarks),

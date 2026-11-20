@@ -324,7 +324,12 @@ export class ResultsService {
     // and this is the path that carries scores and answer keys.
     if (!session || session.studentId !== studentId) throw AppException.forbidden();
 
-    if (!session.result || !ExamSessionService.resultsReleased(session.exam)) {
+    // An exam ended by an invigilator has no result to show the student.
+    if (
+      !session.result ||
+      session.status === 'TERMINATED' ||
+      !ExamSessionService.resultsReleased(session.exam)
+    ) {
       // Deliberately generic: no score, no hint about the key, no count.
       throw new AppException(
         ERROR_CODES.FORBIDDEN,
@@ -349,11 +354,13 @@ export class ResultsService {
     const studentId = await this.studentId(user);
     const rows = await this.prisma.examResult.findMany({
       where: { studentId },
-      include: { exam: true, session: { select: { id: true, attemptNo: true } } },
+      include: { exam: true, session: { select: { id: true, attemptNo: true, status: true } } },
       orderBy: { evaluatedAt: 'desc' },
     });
     return rows
-      .filter((r) => ExamSessionService.resultsReleased(r.exam))
+      .filter(
+        (r) => r.session.status !== 'TERMINATED' && ExamSessionService.resultsReleased(r.exam),
+      )
       .map((r) => ({
         sessionId: r.sessionId.toString(),
         examName: r.exam.name,

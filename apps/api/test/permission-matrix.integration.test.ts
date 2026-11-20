@@ -178,6 +178,46 @@ const ROUTES: Route[] = [
   { method: 'GET', path: '/system/backups', adminOnly: true },
   { method: 'GET', path: `/system/backups/${NOPE}/download`, adminOnly: true },
   { method: 'POST', path: `/system/backups/${NOPE}/restore`, adminOnly: true },
+  // monitoring
+  { method: 'GET', path: '/monitoring/live', adminOnly: false, perm: 'exam.monitor' },
+  {
+    method: 'GET',
+    path: `/monitoring/exams/${NOPE}/sessions`,
+    adminOnly: false,
+    perm: 'exam.monitor',
+  },
+  { method: 'GET', path: `/monitoring/sessions/${NOPE}`, adminOnly: false, perm: 'exam.monitor' },
+  {
+    method: 'POST',
+    path: `/monitoring/sessions/${NOPE}/force-submit`,
+    adminOnly: false,
+    perm: 'exam.force_submit',
+  },
+  {
+    method: 'POST',
+    path: `/monitoring/sessions/${NOPE}/terminate`,
+    adminOnly: false,
+    perm: 'exam.terminate',
+  },
+  {
+    method: 'POST',
+    path: `/monitoring/sessions/${NOPE}/extra-time`,
+    adminOnly: false,
+    perm: 'exam.extra_time',
+  },
+  {
+    method: 'POST',
+    path: `/monitoring/exams/${NOPE}/message`,
+    adminOnly: false,
+    perm: 'exam.monitor',
+  },
+  { method: 'GET', path: '/security-events', adminOnly: false, perm: 'security.view' },
+  {
+    method: 'POST',
+    path: `/security-events/${NOPE}/review`,
+    adminOnly: false,
+    perm: 'security.review',
+  },
 ];
 
 describe.skipIf(!enabled)('permission matrix against the live API', () => {
@@ -313,7 +353,8 @@ describe.skipIf(!enabled)('permission matrix against the live API', () => {
       const scoped =
         (/^\/(students|questions)\/\d+$/.test(r.path) && r.method === 'GET') ||
         /^\/exams\/\d+/.test(r.path) || // every exam sub-route is scoped to the exam
-        /^\/results\/(exams|sessions)\/\d+/.test(r.path);
+        /^\/results\/(exams|sessions)\/\d+/.test(r.path) ||
+        /^\/monitoring\/(exams|sessions)\/\d+/.test(r.path);
       const allowed = !scoped && !r.adminOnly && r.perm !== undefined && staffBaseline.has(r.perm);
       const status = await call('staff', r);
       if (allowed) expect([401, 403]).not.toContain(status);

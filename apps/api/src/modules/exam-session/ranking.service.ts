@@ -25,12 +25,15 @@ export class RankingService {
         marksObtained: true,
         rank: true,
         percentile: true,
-        session: { select: { attemptNo: true } },
+        session: { select: { attemptNo: true, status: true } },
       },
     });
 
+    // A terminated attempt is scored but does not take a place: an exam ended for
+    // misconduct must not push honest students down, or sit among them.
+    const counted = rows.filter((r) => r.session.status !== 'TERMINATED');
     const ranked = rankResults(
-      rows.map((r) => ({
+      counted.map((r) => ({
         id: r.id.toString(),
         studentId: r.studentId.toString(),
         marks: Number(r.marksObtained),
@@ -38,10 +41,11 @@ export class RankingService {
       })),
     );
     const byId = new Map(ranked.map((r) => [r.id, r]));
+    const unranked = { id: '', rank: null, percentile: null };
 
     let changed = 0;
     for (const row of rows) {
-      const next = byId.get(row.id.toString())!;
+      const next = byId.get(row.id.toString()) ?? unranked;
       const same =
         row.rank === next.rank &&
         (row.percentile === null ? null : Number(row.percentile)) === next.percentile;

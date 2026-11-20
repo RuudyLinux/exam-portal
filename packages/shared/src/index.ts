@@ -16,3 +16,4 @@ export * from './schemas/exam.schema.js';
 export * from './schemas/session.schema.js';
 export * from './engine/ranking.js';
 export * from './schemas/results.schema.js';
+export * from './schemas/monitoring.schema.js';

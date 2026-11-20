@@ -23,6 +23,11 @@ const envSchema = z.object({
   PUBLIC_HOST: z.string().default('localhost'),
   PUBLIC_PORT: z.coerce.number().int().default(3000),
 
+  /** How long without a heartbeat before a student shows as DISCONNECTED. */
+  DISCONNECT_GRACE_MS: z.coerce.number().int().min(1000).default(20_000),
+  /** How often the monitoring dashboard receives a batched update. */
+  MONITOR_DELTA_INTERVAL_MS: z.coerce.number().int().min(250).default(5_000),
+
   UPLOAD_DIR: z.string().default('./uploads'),
   BACKUP_DIR: z.string().default('./backups'),
   /** Days a nightly backup is kept. Manual, pre-exam and pre-restore backups are never pruned automatically. */

@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AppThrottlerGuard, limitFor } from './common/guards/app-throttler.guard';
 
 import { ConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
@@ -17,6 +18,7 @@ import { ExamSessionModule } from './modules/exam-session/exam-session.module';
 import { ResultsModule } from './modules/results/results.module';
 import { SebModule } from './modules/seb/seb.module';
 import { SystemModule } from './modules/system/system.module';
+import { MonitoringModule } from './modules/monitoring/monitoring.module';
 import { HealthModule } from './modules/health/health.module';
 
 import { SessionGuard } from './common/guards/session.guard';
@@ -32,7 +34,7 @@ import { AuditInterceptor } from './common/interceptors/audit.interceptor';
   imports: [
     ConfigModule,
     DatabaseModule,
-    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: limitFor }]),
     ScheduleModule.forRoot(),
     RbacModule,
     SecurityEventsModule,
@@ -46,6 +48,7 @@ import { AuditInterceptor } from './common/interceptors/audit.interceptor';
     ExamSessionModule,
     ResultsModule,
     SystemModule,
+    MonitoringModule,
     HealthModule,
   ],
   providers: [
@@ -55,7 +58,7 @@ import { AuditInterceptor } from './common/interceptors/audit.interceptor';
     //           → role → permission → scope → SEB
     // Session must precede CSRF (which needs the session token) and every
     // authorization guard (which need the resolved user).
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
     { provide: APP_GUARD, useClass: SessionGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: PasswordChangeGuard },

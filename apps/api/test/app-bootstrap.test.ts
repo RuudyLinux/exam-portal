@@ -69,7 +69,7 @@ describe('AppModule wiring', () => {
       .map((p) => p.useClass?.name);
 
     expect(guardNames).toEqual([
-      'ThrottlerGuard',
+      'AppThrottlerGuard',
       'SessionGuard',
       'CsrfGuard',
       'PasswordChangeGuard',
