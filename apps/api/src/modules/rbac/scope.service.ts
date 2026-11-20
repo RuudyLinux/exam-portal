@@ -130,6 +130,9 @@ export class ScopeService {
       case 'subject':
         return role === 'STAFF' && this.staffCanAccessSubject(userId, Number(resourceId));
 
+      case 'question':
+        return role === 'STAFF' && this.staffCanAccessQuestion(userId, BigInt(resourceId));
+
       case 'batch':
         return role === 'STAFF' && this.staffCanAccessBatch(userId, Number(resourceId));
 

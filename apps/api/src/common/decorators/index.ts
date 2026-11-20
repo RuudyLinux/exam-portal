@@ -17,7 +17,7 @@ export const Roles = (...roles: UserRole[]) => SetMetadata(ROLES_KEY, roles);
 /** Requires every listed permission code. Scope is still enforced separately. */
 export const RequirePermission = (...codes: string[]) => SetMetadata(PERMISSIONS_KEY, codes);
 
-export type ScopeKind = 'subject' | 'batch' | 'exam' | 'session' | 'student';
+export type ScopeKind = 'subject' | 'question' | 'batch' | 'exam' | 'session' | 'student';
 
 /**
  * Declares what ScopeGuard must check for this route: which resource kind, and

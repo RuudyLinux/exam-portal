@@ -11,6 +11,7 @@ import { SecurityEventsModule } from './modules/security-events/security-events.
 import { AcademicsModule } from './modules/academics/academics.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { StudentsModule } from './modules/students/students.module';
+import { QuestionsModule } from './modules/questions/questions.module';
 import { HealthModule } from './modules/health/health.module';
 
 import { SessionGuard } from './common/guards/session.guard';
@@ -34,6 +35,7 @@ import { AuditInterceptor } from './common/interceptors/audit.interceptor';
     AcademicsModule,
     StaffModule,
     StudentsModule,
+    QuestionsModule,
     HealthModule,
   ],
   providers: [

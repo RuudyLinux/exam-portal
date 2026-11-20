@@ -1,3 +1,7 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, no-restricted-syntax --
+ * Fixtures here write answer keys (`isCorrect: true`) as admin/staff test data;
+ * the restricted-syntax rule guards student-facing reads, which this is not.
+ * Response bodies are untyped JSON, so `any` is the honest type for them. */
 import 'reflect-metadata';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
@@ -85,6 +89,31 @@ const ROUTES: Route[] = [
     perm: 'student.reset_password',
   },
   { method: 'POST', path: '/students/import', adminOnly: false, perm: 'student.import' },
+  // question bank
+  { method: 'GET', path: '/questions', adminOnly: false, perm: 'question.view' },
+  { method: 'GET', path: '/questions/stats', adminOnly: false, perm: 'question.view' },
+  { method: 'GET', path: `/questions/${NOPE}`, adminOnly: false, perm: 'question.view' },
+  { method: 'POST', path: '/questions', adminOnly: false, perm: 'question.create' },
+  { method: 'PUT', path: `/questions/${NOPE}`, adminOnly: false, perm: 'question.edit' },
+  { method: 'DELETE', path: `/questions/${NOPE}`, adminOnly: false, perm: 'question.delete' },
+  {
+    method: 'POST',
+    path: `/questions/${NOPE}/duplicate`,
+    adminOnly: false,
+    perm: 'question.create',
+  },
+  {
+    method: 'POST',
+    path: `/questions/${NOPE}/approve`,
+    adminOnly: false,
+    perm: 'question.approve',
+  },
+  {
+    method: 'POST',
+    path: `/questions/${NOPE}/retire`,
+    adminOnly: false,
+    perm: 'question.approve',
+  },
 ];
 
 describe.skipIf(!enabled)('permission matrix against the live API', () => {
@@ -151,6 +180,25 @@ describe.skipIf(!enabled)('permission matrix against the live API', () => {
     return res.status;
   }
 
+  async function api(
+    who: 'admin' | 'staff' | 'student',
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<{ status: number; json: any }> {
+    const res = await fetch(`${base}/api/v1${path}`, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        cookie: creds[who]!.cookie,
+        [CSRF_HEADER]: creds[who]!.csrf,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    return { status: res.status, json: text ? JSON.parse(text) : null };
+  }
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
@@ -198,7 +246,7 @@ describe.skipIf(!enabled)('permission matrix against the live API', () => {
     it.each(ROUTES.map((r) => [r.method, r.path, r] as const))('%s %s', async (_m, _p, r) => {
       // Routes addressing one student are scoped (◐): with the permission but no
       // batch assignment, ScopeGuard still refuses them (hard invariant 4).
-      const scoped = /^\/students\/\d+$/.test(r.path) && r.method === 'GET';
+      const scoped = /^\/(students|questions)\/\d+$/.test(r.path) && r.method === 'GET';
       const allowed = !scoped && !r.adminOnly && r.perm !== undefined && staffBaseline.has(r.perm);
       const status = await call('staff', r);
       if (allowed) expect([401, 403]).not.toContain(status);
@@ -298,6 +346,172 @@ describe.skipIf(!enabled)('permission matrix against the live API', () => {
         await prisma.batch.delete({ where: { id: batch.id } });
         await prisma.class.delete({ where: { id: cls.id } });
       }
+    });
+  });
+
+  describe('question bank workflow', () => {
+    const goodOptions = [
+      { body: 'Three', isCorrect: false },
+      { body: 'Four', isCorrect: true },
+    ];
+    let mine = 0; // subject the staff member teaches
+    let other = 0; // subject they do not
+    let staffProfileId = 0n;
+    const createdQuestionIds: bigint[] = [];
+
+    async function grant(code: string): Promise<void> {
+      const permission = await prisma.permission.findUniqueOrThrow({ where: { code } });
+      await prisma.userPermission.create({
+        data: { userId: creds.staff!.id, permissionId: permission.id, granted: true },
+      });
+    }
+
+    beforeAll(async () => {
+      mine = (await prisma.subject.create({ data: { code: `${tag}A`.slice(0, 16), name: 'Mine' } }))
+        .id;
+      other = (
+        await prisma.subject.create({ data: { code: `${tag}B`.slice(0, 16), name: 'Other' } })
+      ).id;
+      staffProfileId = (
+        await prisma.staffProfile.findFirstOrThrow({ where: { userId: creds.staff!.id } })
+      ).id;
+      await prisma.staffSubjectAssignment.create({
+        data: { staffId: staffProfileId, subjectId: mine },
+      });
+      await grant('question.create');
+      await grant('question.edit');
+      await grant('question.delete');
+    });
+
+    afterAll(async () => {
+      await prisma.question.deleteMany({ where: { id: { in: createdQuestionIds } } });
+      await prisma.staffSubjectAssignment.deleteMany({ where: { staffId: staffProfileId } });
+      await prisma.userPermission.deleteMany({ where: { userId: creds.staff!.id } });
+      await prisma.subject.deleteMany({ where: { id: { in: [mine, other] } } });
+    });
+
+    const payload = (subjectId: number, extra: object = {}) => ({
+      subjectId,
+      body: 'What is 2 + 2?',
+      difficulty: 'EASY',
+      options: goodOptions,
+      ...extra,
+    });
+
+    it('staff create a draft in an assigned subject', async () => {
+      const r = await api('staff', 'POST', '/questions', payload(mine));
+      expect(r.status).toBe(201);
+      expect(r.json.status).toBe('DRAFT');
+      expect(r.json.options).toHaveLength(2);
+      createdQuestionIds.push(BigInt(r.json.id));
+    });
+
+    it('staff cannot create in a subject they are not assigned to', async () => {
+      expect((await api('staff', 'POST', '/questions', payload(other))).status).toBe(403);
+    });
+
+    it('rejects options that break the integrity rule with a 400', async () => {
+      const none = payload(mine, { options: goodOptions.map((o) => ({ ...o, isCorrect: false })) });
+      expect((await api('admin', 'POST', '/questions', none)).status).toBe(400);
+      const one = payload(mine, { options: [goodOptions[1]] });
+      expect((await api('admin', 'POST', '/questions', one)).status).toBe(400);
+    });
+
+    it('rejects a chapter that belongs to another subject', async () => {
+      const chapter = await prisma.chapter.create({
+        data: { subjectId: other, name: `${tag}-ch` },
+      });
+      const r = await api('admin', 'POST', '/questions', payload(mine, { chapterId: chapter.id }));
+      expect(r.status).toBe(400);
+      await prisma.chapter.delete({ where: { id: chapter.id } });
+    });
+
+    it('only an approver can activate, and editing a live question needs re-approval', async () => {
+      const created = await api('admin', 'POST', '/questions', payload(mine));
+      const id = created.json.id as string;
+      createdQuestionIds.push(BigInt(id));
+
+      expect((await api('staff', 'POST', `/questions/${id}/approve`)).status).toBe(403);
+
+      const approved = await api('admin', 'POST', `/questions/${id}/approve`);
+      expect(approved.status).toBe(200);
+      expect(approved.json.status).toBe('ACTIVE');
+
+      // Staff hold question.edit but not question.approve.
+      const edited = await api(
+        'staff',
+        'PUT',
+        `/questions/${id}`,
+        payload(mine, { body: 'Edited' }),
+      );
+      expect(edited.status).toBe(200);
+      expect(edited.json.status).toBe('DRAFT');
+      expect(edited.json.version).toBe(2);
+    });
+
+    it('lists only the subjects assigned to the staff member; admin sees both', async () => {
+      const foreign = await prisma.question.create({
+        data: {
+          subjectId: other,
+          body: 'Foreign question',
+          createdById: creds.admin!.id,
+          options: {
+            create: [
+              { body: 'a', isCorrect: true, sortOrder: 0 },
+              { body: 'b', sortOrder: 1 },
+            ],
+          },
+        },
+      });
+      createdQuestionIds.push(foreign.id);
+
+      const staffList = await api('staff', 'GET', '/questions?limit=200');
+      const staffSubjects = new Set(staffList.json.data.map((q: any) => q.subjectId));
+      expect(staffSubjects.has(other)).toBe(false);
+      expect(staffSubjects.has(mine)).toBe(true);
+
+      const adminList = await api('admin', 'GET', '/questions?limit=200');
+      expect(adminList.json.data.some((q: any) => q.subjectId === other)).toBe(true);
+
+      // By id: invisible to staff even though they hold question.view.
+      expect((await api('staff', 'GET', `/questions/${foreign.id}`)).status).toBe(403);
+      // Filtering explicitly on the other subject returns nothing, not an error.
+      const filtered = await api('staff', 'GET', `/questions?subjectId=${other}`);
+      expect(filtered.json.data).toHaveLength(0);
+    });
+
+    it('searches question and option text', async () => {
+      const r = await api('admin', 'GET', `/questions?subjectId=${mine}&q=Three`);
+      expect(r.json.meta.total).toBeGreaterThan(0);
+    });
+
+    it('duplicates as a draft, soft-deletes, and hides the deleted question', async () => {
+      const created = await api('admin', 'POST', '/questions', payload(mine));
+      const id = created.json.id as string;
+      createdQuestionIds.push(BigInt(id));
+      await api('admin', 'POST', `/questions/${id}/approve`);
+
+      const copy = await api('admin', 'POST', `/questions/${id}/duplicate`);
+      expect(copy.status).toBe(201);
+      expect(copy.json.status).toBe('DRAFT');
+      createdQuestionIds.push(BigInt(copy.json.id));
+
+      expect((await api('admin', 'DELETE', `/questions/${id}`)).status).toBe(204);
+      expect((await api('admin', 'GET', `/questions/${id}`)).status).toBe(404);
+      const row = await prisma.question.findUnique({ where: { id: BigInt(id) } });
+      expect(row?.deletedAt).not.toBeNull();
+    });
+
+    it('reports statistics limited to what the caller may see', async () => {
+      const staffStats = await api('staff', 'GET', '/questions/stats');
+      expect(staffStats.status).toBe(200);
+      expect(staffStats.json.bySubject.every((r: any) => r.subjectId === mine)).toBe(true);
+      const adminStats = await api('admin', 'GET', '/questions/stats');
+      expect(adminStats.json.total).toBeGreaterThanOrEqual(staffStats.json.total);
+    });
+
+    it('answers a malformed id with 404, not 500', async () => {
+      expect((await api('admin', 'GET', '/questions/abc')).status).toBe(404);
     });
   });
 
