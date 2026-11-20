@@ -440,3 +440,175 @@ export const examSession = {
     }),
   summary: (id: string) => apiFetch<SessionSummary>(`/exam-session/${id}/summary`),
 };
+
+// ── results ─────────────────────────────────────────────────────────────────
+
+export interface ResultRow {
+  id: string;
+  sessionId: string;
+  correctCount: number;
+  incorrectCount: number;
+  unansweredCount: number;
+  marksObtained: number;
+  maxMarks: number;
+  percentage: number;
+  passed: boolean;
+  rank: number | null;
+  percentile: number | null;
+  timeTakenSec: number | null;
+  evaluatorVersion: string;
+  adjustmentMarks: number;
+  revision: number;
+  student: {
+    id: string;
+    studentCode: string;
+    rollNo: string | null;
+    batch: { id: number; name: string } | null;
+    user: { fullName: string };
+  };
+  session: { attemptNo: number; status: string };
+}
+
+export interface ResultStats {
+  attempted: number;
+  passed: number;
+  average: number;
+  highest: number;
+  lowest: number;
+  median: number;
+  distribution: number[];
+  subjects: {
+    subjectId: number;
+    code: string;
+    name: string;
+    averageMarks: number;
+    maxMarks: number;
+  }[];
+}
+
+export interface ExamResultsPayload {
+  exam: {
+    id: string;
+    name: string;
+    status: string;
+    resultVisibility: 'IMMEDIATE' | 'AFTER_WINDOW' | 'MANUAL' | 'HIDDEN';
+    released: boolean;
+    totalMarks: number;
+    passMarks: number;
+  };
+  stats: ResultStats;
+  data: ResultRow[];
+  meta: { page: number; limit: number; total: number };
+}
+
+export interface ReviewQuestion {
+  position: number;
+  subject: string;
+  type: string;
+  body: string;
+  imagePath: string | null;
+  explanation: string | null;
+  marks: number;
+  negativeMarks: number;
+  outcome: 'CORRECT' | 'WRONG' | 'PARTIAL' | 'UNANSWERED';
+  score: number;
+  keyCorrected?: boolean;
+  options: {
+    id: string;
+    body: string;
+    imagePath: string | null;
+    correct: boolean;
+    selected: boolean;
+  }[];
+}
+
+export interface SessionResultDetail extends Omit<ResultRow, 'student' | 'session'> {
+  breakdown: {
+    subject: { code: string; name: string };
+    correctCount: number;
+    incorrectCount: number;
+    unansweredCount: number;
+    marksObtained: number;
+    maxMarks: number;
+  }[];
+  history: {
+    id: string;
+    kind: 'ADJUST' | 'REEVALUATE';
+    reason: string;
+    marksBefore: number;
+    marksAfter: number;
+    evaluatorVersion: string;
+    changedBy: string;
+    createdAt: string;
+  }[];
+  questions: ReviewQuestion[];
+}
+
+export interface KeyOverrideRow {
+  id: string;
+  questionId: string;
+  correctOptionIds: string[];
+  reason: string;
+  createdBy: string;
+}
+
+export interface StudentResultRow {
+  sessionId: string;
+  examName: string;
+  attemptNo: number;
+  marksObtained: number;
+  maxMarks: number;
+  percentage: number;
+  passed: boolean;
+  reviewAvailable: boolean;
+}
+
+export interface StudentResultDetail {
+  sessionId: string;
+  examName: string;
+  attemptNo: number;
+  correctCount: number;
+  incorrectCount: number;
+  unansweredCount: number;
+  marksObtained: number;
+  maxMarks: number;
+  percentage: number;
+  passed: boolean;
+  rank: number | null;
+  percentile: number | null;
+  timeTakenSec: number | null;
+  reviewAvailable: boolean;
+  breakdown: SessionResultDetail['breakdown'];
+}
+
+export const results = {
+  forExam: (id: string, params: { page?: number; limit?: number; q?: string; sort?: string }) =>
+    apiFetch<ExamResultsPayload>(`/results/exams/${id}${qs({ ...params })}`),
+  session: (sessionId: string) => apiFetch<SessionResultDetail>(`/results/sessions/${sessionId}`),
+  adjust: (sessionId: string, marks: number, reason: string) =>
+    apiFetch<{ before: number; after: number }>(`/results/sessions/${sessionId}/adjust`, {
+      method: 'POST',
+      body: { marks, reason },
+    }),
+  release: (examId: string) =>
+    apiFetch<{ released: boolean }>(`/exams/${examId}/results/release`, { method: 'POST' }),
+  unrelease: (examId: string) =>
+    apiFetch<{ released: boolean }>(`/exams/${examId}/results/unrelease`, { method: 'POST' }),
+  reevaluate: (examId: string, reason: string) =>
+    apiFetch<{ evaluated: number; changed: number; evaluatorVersion: string }>(
+      `/exams/${examId}/results/reevaluate`,
+      { method: 'POST', body: { reason } },
+    ),
+  keyOverrides: (examId: string) => apiFetch<KeyOverrideRow[]>(`/exams/${examId}/key-overrides`),
+  setKeyOverride: (examId: string, body: unknown) =>
+    apiFetch<KeyOverrideRow>(`/exams/${examId}/key-overrides`, { method: 'PUT', body }),
+  removeKeyOverride: (examId: string, questionId: string) =>
+    apiFetch<void>(`/exams/${examId}/key-overrides/${questionId}`, { method: 'DELETE' }),
+  exportUrl: (examId: string) => `/api/v1/results/exams/${examId}/export`,
+};
+
+export const studentResults = {
+  list: () => apiFetch<StudentResultRow[]>('/student/results'),
+  detail: (sessionId: string) => apiFetch<StudentResultDetail>(`/student/results/${sessionId}`),
+  review: (sessionId: string) => apiFetch<ReviewQuestion[]>(`/student/results/${sessionId}/review`),
+};

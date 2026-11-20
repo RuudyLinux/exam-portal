@@ -53,6 +53,9 @@ const LIST_SELECT = {
   _count: { select: { eligibleStudents: true } },
 } satisfies Prisma.ExamSelect;
 
+/** The only fields an Admin may still change on a closed exam. */
+const RESULT_DISPLAY_FIELDS = ['resultVisibility', 'showCorrectAnswers'] as const;
+
 const DIFFICULTY_LABEL = { EASY: 'Easy', MEDIUM: 'Medium', HARD: 'Hard' } as const;
 
 @Injectable()
@@ -296,12 +299,28 @@ export class ExamsService {
     const exam = await this.findOne(id);
     this.assertSebAllowed(user, input.requireSeb);
 
-    if (exam.status === 'CLOSED' || exam.status === 'CANCELLED') {
+    if (exam.status === 'CANCELLED') {
       throw new AppException(
         ERROR_CODES.EXAM_LOCKED,
-        `A ${exam.status.toLowerCase()} exam can no longer be edited.`,
+        'A cancelled exam can no longer be edited.',
         HttpStatus.CONFLICT,
       );
+    }
+
+    // Once an exam has closed, how results are shown is the only thing left to
+    // decide: whether to hold them back, release by rule, or open answer review.
+    // Everything else about a finished exam is history.
+    if (exam.status === 'CLOSED') {
+      if (user.role !== 'ADMIN') throw AppException.forbidden();
+      const allowed = new Set<string>(RESULT_DISPLAY_FIELDS);
+      const blocked = Object.keys(input).filter((k) => !allowed.has(k));
+      if (blocked.length > 0) {
+        throw new AppException(
+          ERROR_CODES.EXAM_LOCKED,
+          `A closed exam can only change how results are shown (${RESULT_DISPLAY_FIELDS.join(', ')}). Not allowed: ${blocked.join(', ')}.`,
+          HttpStatus.CONFLICT,
+        );
+      }
     }
 
     if (exam.status !== 'DRAFT') {

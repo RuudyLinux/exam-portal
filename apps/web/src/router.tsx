@@ -14,6 +14,13 @@ import { QuestionBankPage } from './features/questions/QuestionBankPage';
 import { ExamsPage } from './features/exams/ExamsPage';
 import { ExamEditorPage } from './features/exams/ExamEditorPage';
 import { ExamDetailPage } from './features/exams/ExamDetailPage';
+import { ResultsPage } from './features/results/ResultsPage';
+import { ExamResultsPage } from './features/results/ExamResultsPage';
+import {
+  StudentResultDetailPage,
+  StudentResultsPage,
+  StudentReviewPage,
+} from './features/student/StudentResultsPages';
 import { StaffDashboard } from './features/staff/StaffDashboard';
 import { StudentExamsPage } from './features/student/StudentExamsPage';
 import { ExamInstructionsPage } from './features/student/ExamInstructionsPage';
@@ -57,7 +64,8 @@ const router = createBrowserRouter([
       { path: 'exams/:id', element: <ExamDetailPage /> },
       { path: 'exams/:id/edit', element: <ExamEditorPage /> },
       { path: 'monitoring', element: soon('Live Monitoring', 'Phase 7') },
-      { path: 'results', element: soon('Results', 'Phase 5') },
+      { path: 'results', element: <ResultsPage /> },
+      { path: 'results/:examId', element: <ExamResultsPage /> },
       { path: 'security', element: soon('Security Events', 'Phase 7') },
       { path: 'system', element: soon('System', 'Phase 6') },
     ],
@@ -79,7 +87,8 @@ const router = createBrowserRouter([
       { path: 'exams/:id', element: <ExamDetailPage /> },
       { path: 'exams/:id/edit', element: <ExamEditorPage /> },
       { path: 'monitoring', element: soon('Live Monitoring', 'Phase 7') },
-      { path: 'results', element: soon('Results', 'Phase 5') },
+      { path: 'results', element: <ResultsPage /> },
+      { path: 'results/:examId', element: <ExamResultsPage /> },
     ],
   },
 
@@ -95,7 +104,9 @@ const router = createBrowserRouter([
       { path: 'exams', element: <StudentExamsPage /> },
       { path: 'exams/:id', element: <ExamInstructionsPage /> },
       { path: 'submissions/:sessionId', element: <SubmissionPage /> },
-      { path: 'results', element: soon('My Results', 'Phase 5') },
+      { path: 'results', element: <StudentResultsPage /> },
+      { path: 'results/:sessionId', element: <StudentResultDetailPage /> },
+      { path: 'results/:sessionId/review', element: <StudentReviewPage /> },
       { path: 'profile', element: soon('Profile', 'Phase 2') },
     ],
   },

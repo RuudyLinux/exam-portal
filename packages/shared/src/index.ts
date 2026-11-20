@@ -14,3 +14,5 @@ export * from './engine/paper.js';
 export * from './engine/scoring.js';
 export * from './schemas/exam.schema.js';
 export * from './schemas/session.schema.js';
+export * from './engine/ranking.js';
+export * from './schemas/results.schema.js';

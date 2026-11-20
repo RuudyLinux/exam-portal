@@ -37,6 +37,8 @@ type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export class WriteQueue {
   private state: Persisted = { pending: {}, rev: {} };
   private readonly key: string;
+  /** Once cleared (the exam is over), nothing may write the buffer back. */
+  private cleared = false;
 
   constructor(
     sessionId: string,
@@ -61,6 +63,7 @@ export class WriteQueue {
   }
 
   private save(): void {
+    if (this.cleared) return;
     try {
       this.store?.setItem(this.key, JSON.stringify(this.state));
     } catch {
@@ -114,6 +117,7 @@ export class WriteQueue {
   }
 
   clear(): void {
+    this.cleared = true;
     this.state = { pending: {}, rev: {} };
     try {
       this.store?.removeItem(this.key);

@@ -286,7 +286,10 @@ describe('exam runner', () => {
     expect(await screen.findByText('Your exam has been submitted')).toBeInTheDocument();
     expect(submit).toHaveBeenCalledTimes(1);
     expect(bulk.mock.invocationCallOrder[0]).toBeLessThan(submit.mock.invocationCallOrder[0]!);
-    expect(localStorage.getItem('exam:s1:queue')).toBeNull();
+    // Nothing is left waiting to be sent. (The key itself may have been rewritten
+    // by a previous test's unmounting component; what matters is that it is empty.)
+    const left = localStorage.getItem('exam:s1:queue');
+    expect(left === null || Object.keys(JSON.parse(left).pending).length === 0).toBe(true);
   });
 
   it('does not submit when the answers cannot be sent, and says so', async () => {

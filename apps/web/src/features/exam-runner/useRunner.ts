@@ -171,6 +171,14 @@ export function useRunner(sessionId: string): Runner {
     [commit, view],
   );
 
+  // A debounced flush must not outlive the screen that scheduled it.
+  useEffect(
+    () => () => {
+      if (flushTimer.current) clearTimeout(flushTimer.current);
+    },
+    [],
+  );
+
   // ── loading ───────────────────────────────────────────────────────────────
 
   useEffect(() => {

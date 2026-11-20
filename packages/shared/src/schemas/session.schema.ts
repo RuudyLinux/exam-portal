@@ -129,5 +129,13 @@ export interface SessionSummary {
   marked: number;
   notVisited: number;
   /** Present only once results are released to this student. */
-  result?: { marksObtained: number; maxMarks: number; percentage: number; passed: boolean };
+  result?: {
+    marksObtained: number;
+    maxMarks: number;
+    percentage: number;
+    passed: boolean;
+    /** Present once the exam has closed and standings are final. */
+    rank?: number | null;
+    percentile?: number | null;
+  };
 }

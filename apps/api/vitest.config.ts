@@ -16,6 +16,8 @@ export default defineConfig({
   plugins: [swc.vite({ module: { type: 'es6' } })],
   test: {
     globals: true,
+    // The integration suites share one live database, so files run one at a time.
+    fileParallelism: false,
     environment: 'node',
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
   },

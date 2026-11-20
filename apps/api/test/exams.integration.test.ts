@@ -313,12 +313,13 @@ describe.skipIf(!enabled)('exams: blueprint, assignment, publish and papers (liv
 
     it('previews a throwaway paper without persisting anything', async () => {
       const created = await createExam([rule({ questionCount: 7 })]);
-      const before = await live.prisma.examPaper.count();
+      const exam = BigInt(created.json.id);
+      const before = await live.prisma.examPaper.count({ where: { examId: exam } });
       const r = await live.api('admin', 'POST', `/exams/${created.json.id}/preview`);
       expect(r.status).toBe(200);
       expect(r.json.questions).toHaveLength(7);
       expect(new Set(r.json.questions.map((q: any) => q.questionId)).size).toBe(7);
-      expect(await live.prisma.examPaper.count()).toBe(before);
+      expect(await live.prisma.examPaper.count({ where: { examId: exam } })).toBe(before);
     });
   });
 

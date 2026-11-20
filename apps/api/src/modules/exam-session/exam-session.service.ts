@@ -19,6 +19,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { AppException } from '../../common/errors/app-exception';
 import { PapersService, type QuestionSnapshot } from '../exams/papers.service';
 import { EvaluationService } from './evaluation.service';
+import { RankingService } from './ranking.service';
 import { serializePaperForStudent } from './paper.serializer';
 
 const MAX_EVENTS_PER_SESSION = 500;
@@ -60,6 +61,7 @@ export class ExamSessionService {
     private readonly prisma: PrismaService,
     private readonly papers: PapersService,
     private readonly evaluation: EvaluationService,
+    private readonly ranking: RankingService,
   ) {}
 
   // ── identity and time ─────────────────────────────────────────────────────
@@ -545,6 +547,13 @@ export class ExamSessionService {
         maxMarks: Number(session.result.maxMarks),
         percentage: Number(session.result.percentage),
         passed: session.result.passed,
+        ...(session.exam.status === 'CLOSED'
+          ? {
+              rank: session.result.rank,
+              percentile:
+                session.result.percentile === null ? null : Number(session.result.percentile),
+            }
+          : {}),
       };
     }
     return summary;
@@ -607,10 +616,12 @@ export class ExamSessionService {
         where: { examId: e.id, status: 'IN_PROGRESS' },
       });
       if (sitting === 0) {
-        await this.prisma.exam.updateMany({
+        const closed = await this.prisma.exam.updateMany({
           where: { id: e.id, status: 'LIVE' },
           data: { status: 'CLOSED' },
         });
+        // Standings are final once everyone has finished.
+        if (closed.count > 0) await this.ranking.recompute(e.id);
       }
     }
   }

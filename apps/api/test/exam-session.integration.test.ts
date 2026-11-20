@@ -639,7 +639,7 @@ describe.skipIf(!enabled)('student exam engine (live API)', () => {
         correctCount: 3,
         incorrectCount: 2,
         unansweredCount: QUESTIONS - 5,
-        evaluatorVersion: 'v1',
+        evaluatorVersion: 'v2',
       });
       expect(Number(result.marksObtained)).toBe(3 * 4 - 2 * 1);
       expect(Number(result.maxMarks)).toBe(QUESTIONS * 4);

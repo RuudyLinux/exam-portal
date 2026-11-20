@@ -163,6 +163,8 @@ model User {
   sessionsSubmitted ExamSession[]    @relation("SessionSubmittedBy")
   eventsReviewed    SecurityEvent[]  @relation("SecurityEventReviewer")
   settingsUpdated   SystemSetting[]
+  resultChanges     ResultHistory[]  @relation("ResultHistoryUser")
+  keyOverrides      ExamKeyOverride[] @relation("KeyOverrideUser")
   backupsCreated    Backup[]
 
   @@index([role, status])
@@ -401,6 +403,7 @@ model Question {
   reviewedBy     User?                 @relation("QuestionReviewedBy", fields: [reviewedById], references: [id])
   options        QuestionOption[]
   paperQuestions ExamPaperQuestion[]
+  keyOverrides   ExamKeyOverride[]
 
   @@index([subjectId, chapterId, difficulty, status])
   @@index([searchTsv], type: Gin, map: "idx_questions_search")
@@ -466,6 +469,7 @@ model Exam {
   papers           ExamPaper[]
   sessions         ExamSession[]
   results          ExamResult[]
+  keyOverrides     ExamKeyOverride[]
   securityEvents   SecurityEvent[]
 
   @@index([status, windowStart, windowEnd])
@@ -660,15 +664,56 @@ model ExamResult {
   /// Which scoring build produced this — makes a re-evaluation auditable.
   evaluatorVersion String   @map("evaluator_version")
   evaluatedAt      DateTime @default(now()) @map("evaluated_at") @db.Timestamptz
+  /// Marks added or removed by a person. marks_obtained = scored marks + this.
+  adjustmentMarks  Decimal  @default(0) @map("adjustment_marks") @db.Decimal(8, 2)
+  revision         Int      @default(1)
 
   session   ExamSession              @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   exam      Exam                     @relation(fields: [examId], references: [id], onDelete: Cascade)
   student   Student                  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   breakdown ResultSubjectBreakdown[]
+  history   ResultHistory[]
 
   @@index([examId, marksObtained(sort: Desc)])
   @@index([studentId, evaluatedAt(sort: Desc)])
   @@map("exam_results")
+}
+
+/// Append-only: every adjustment and re-evaluation, with who and why.
+model ResultHistory {
+  id               BigInt   @id @default(autoincrement())
+  resultId         BigInt   @map("result_id")
+  kind             String
+  reason           String
+  marksBefore      Decimal  @map("marks_before") @db.Decimal(8, 2)
+  marksAfter       Decimal  @map("marks_after") @db.Decimal(8, 2)
+  evaluatorVersion String   @map("evaluator_version")
+  changedById      BigInt   @map("changed_by")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  result    ExamResult @relation(fields: [resultId], references: [id], onDelete: Restrict)
+  changedBy User       @relation("ResultHistoryUser", fields: [changedById], references: [id])
+
+  @@index([resultId])
+  @@map("result_history")
+}
+
+/// A corrected answer key for one question in one exam, applied on re-evaluation.
+model ExamKeyOverride {
+  id               BigInt   @id @default(autoincrement())
+  examId           BigInt   @map("exam_id")
+  questionId       BigInt   @map("question_id")
+  correctOptionIds BigInt[] @map("correct_option_ids")
+  reason           String
+  createdById      BigInt   @map("created_by")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  exam      Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  question  Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  createdBy User     @relation("KeyOverrideUser", fields: [createdById], references: [id])
+
+  @@unique([examId, questionId])
+  @@map("exam_key_overrides")
 }
 
 model ResultSubjectBreakdown {

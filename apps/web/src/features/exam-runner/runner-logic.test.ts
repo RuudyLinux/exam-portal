@@ -91,6 +91,17 @@ describe('WriteQueue', () => {
     expect(q.size).toBe(1);
   });
 
+  it('stays cleared: a late acknowledgement cannot write the buffer back', () => {
+    const store = memoryStore();
+    const q = new WriteQueue('s1', store);
+    const w = write('10', 1);
+    q.enqueue(w);
+    q.clear();
+    q.acknowledge([w], [{ paperQuestionId: '10', status: 'applied' }]);
+    q.enqueue(write('11', 1));
+    expect(store.getItem('exam:s1:queue')).toBeNull();
+  });
+
   it('carries on in memory when storage throws, and recovers from a corrupt buffer', () => {
     const broken = {
       getItem: () => '{not json',
