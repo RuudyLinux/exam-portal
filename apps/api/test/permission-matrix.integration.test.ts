@@ -168,6 +168,10 @@ const ROUTES: Route[] = [
   { method: 'GET', path: `/exams/${NOPE}/key-overrides`, adminOnly: false, perm: 'result.view' },
   { method: 'PUT', path: `/exams/${NOPE}/key-overrides`, adminOnly: true },
   { method: 'DELETE', path: `/exams/${NOPE}/key-overrides/${NOPE}`, adminOnly: true },
+  // safe exam browser
+  { method: 'GET', path: `/exams/${NOPE}/seb`, adminOnly: true },
+  { method: 'PUT', path: `/exams/${NOPE}/seb`, adminOnly: true },
+  { method: 'POST', path: `/exams/${NOPE}/seb/config`, adminOnly: true },
 ];
 
 describe.skipIf(!enabled)('permission matrix against the live API', () => {

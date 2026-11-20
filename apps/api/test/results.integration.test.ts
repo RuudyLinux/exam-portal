@@ -164,6 +164,7 @@ describe.skipIf(!enabled)('results, ranking, release and corrections (live API)'
     const created = await live.api('admin', 'POST', '/exams', {
       name: `Fixture exam ${tag}`,
       durationMinutes: 60,
+      requireSeb: false,
       windowStart: new Date(Date.now() - 600_000).toISOString(),
       windowEnd: new Date(Date.now() + 4 * 3_600_000).toISOString(),
       passMarks: 8,

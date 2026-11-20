@@ -139,6 +139,7 @@ describe.skipIf(!enabled)('student exam engine (live API)', () => {
         name,
         durationMinutes: 60,
         ...w,
+        requireSeb: false, // these tests are about the engine, not Safe Exam Browser
         passMarks: 0,
         resultVisibility: 'MANUAL',
         rules: [{ subjectId, questionCount: QUESTIONS }],
@@ -893,6 +894,7 @@ describe.skipIf(!enabled)('student exam engine (live API)', () => {
     const created = await live.api('admin', 'POST', '/exams', {
       name: `Short window ${Math.random().toString(36).slice(2, 7)}`,
       durationMinutes: 60,
+      requireSeb: false,
       windowStart: new Date(Date.now() - 60_000).toISOString(),
       windowEnd: new Date(Date.now() + 30 * 60_000).toISOString(),
       passMarks: 0,

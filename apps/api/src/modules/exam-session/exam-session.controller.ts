@@ -14,7 +14,7 @@ import {
   type StartExamInput,
 } from '@exam/shared';
 
-import { Audit, CurrentUser, NoAudit, Roles, Scope } from '../../common/decorators';
+import { Audit, CurrentUser, NoAudit, RequireSeb, Roles, Scope } from '../../common/decorators';
 import { AppException } from '../../common/errors/app-exception';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { AuthenticatedRequest } from '../../common/types/request';
@@ -49,6 +49,7 @@ export class StudentExamsController {
  */
 @Controller('exam-session')
 @Roles('STUDENT')
+@RequireSeb()
 export class ExamSessionController {
   constructor(private readonly sessions: ExamSessionService) {}
 

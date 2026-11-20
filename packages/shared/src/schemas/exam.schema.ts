@@ -111,3 +111,23 @@ export interface BlueprintCheck {
   totalMarks: number;
   rules: RuleCheck[];
 }
+
+// ── Safe Exam Browser ───────────────────────────────────────────────────────
+
+const sebKey = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[0-9a-f]{64}$/, 'A key is 64 hexadecimal characters');
+
+export const sebKeysSchema = z.object({
+  /** From SEB's own tooling for the .seb file; null clears it. */
+  configKey: sebKey.nullable(),
+  browserExamKeys: z.array(sebKey).max(20),
+});
+export type SebKeysInput = z.infer<typeof sebKeysSchema>;
+
+export const sebConfigRequestSchema = z.object({
+  quitPassword: z.string().min(8, 'At least 8 characters').max(128),
+});
+export type SebConfigRequest = z.infer<typeof sebConfigRequestSchema>;

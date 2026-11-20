@@ -15,6 +15,7 @@ const REDACTED = new Set([
   'confirmPassword',
   'passwordHash',
   'token',
+  'quitPassword',
   'csrfToken',
 ]);
 

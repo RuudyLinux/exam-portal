@@ -36,6 +36,7 @@ export interface LiveApp {
     method: string,
     path: string,
     body?: unknown,
+    extraHeaders?: Record<string, string>,
   ): Promise<{ status: number; json: any; headers: Headers }>;
   upload(
     who: Who | 'anon',
@@ -110,10 +111,10 @@ export async function startLiveApp(): Promise<LiveApp> {
       userIds.push(userId);
     },
 
-    async api(who, method, path, body) {
+    async api(who, method, path, body, extraHeaders = {}) {
       const res = await fetch(`${base}/api/v1${path}`, {
         method,
-        headers: { 'content-type': 'application/json', ...headersFor(who) },
+        headers: { 'content-type': 'application/json', ...headersFor(who), ...extraHeaders },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       const text = await res.text();
