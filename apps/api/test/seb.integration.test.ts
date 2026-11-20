@@ -37,7 +37,11 @@ describe.skipIf(!enabled)('Safe Exam Browser enforcement (live API)', () => {
   const students: string[] = [];
 
   /** What SEB sends: hashes of the exact URL it requested. */
-  const sebHeaders = (path: string, key = CONFIG_KEY, via: 'config' | 'bek' = 'config') => {
+  const sebHeaders = (
+    path: string,
+    key = CONFIG_KEY,
+    via: 'config' | 'bek' = 'config',
+  ): Record<string, string> => {
     const url = `${live.base}/api/v1${path}`;
     return via === 'config'
       ? { 'X-SafeExamBrowser-ConfigKeyHash': computeSebHash(url, key) }
@@ -429,7 +433,9 @@ describe.skipIf(!enabled)('Safe Exam Browser enforcement (live API)', () => {
     });
 
     it('reports a mismatch, and shows the URL the server saw so a proxy rewrite is obvious', async () => {
-      const r = await (await probe({ 'X-SafeExamBrowser-ConfigKeyHash': 'e'.repeat(64) })).json();
+      const r = (await (
+        await probe({ 'X-SafeExamBrowser-ConfigKeyHash': 'e'.repeat(64) })
+      ).json()) as { verdict: string; urlSeen: string };
       expect(r.verdict).toBe('KEY_MISMATCH');
       expect(r.urlSeen).toBe(`${live.base}/api/v1/seb/probe?examId=${examId}`);
     });
