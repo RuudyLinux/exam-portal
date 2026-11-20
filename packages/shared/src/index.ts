@@ -8,3 +8,7 @@ export * from './schemas/academics.schema.js';
 export * from './schemas/people.schema.js';
 export * from './schemas/question.schema.js';
 export * from './schemas/question-import.js';
+export * from './engine/rng.js';
+export * from './engine/blueprint.js';
+export * from './engine/paper.js';
+export * from './engine/scoring.js';
