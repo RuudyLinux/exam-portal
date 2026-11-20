@@ -14,6 +14,9 @@
   "dependencies": {
     "@exam/shared": "workspace:*",
     "@tanstack/react-query": "^5.62.11",
+    "dompurify": "^3.4.18",
+    "katex": "^0.19.1",
+    "markdown-it": "^15.0.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.1",
@@ -24,6 +27,8 @@
     "@tailwindcss/vite": "^4.0.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
+    "@types/katex": "^0.16.8",
+    "@types/markdown-it": "^14.2.0",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",

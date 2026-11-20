@@ -391,6 +391,8 @@ model Question {
   createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz
   deletedAt            DateTime?      @map("deleted_at") @db.Timestamptz
+  /// Generated column (see the question_search migration); never written by the app.
+  searchTsv            Unsupported("tsvector")? @map("search_tsv")
 
   subject        Subject               @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   chapter        Chapter?              @relation(fields: [chapterId], references: [id], onDelete: SetNull)
@@ -401,6 +403,7 @@ model Question {
   paperQuestions ExamPaperQuestion[]
 
   @@index([subjectId, chapterId, difficulty, status])
+  @@index([searchTsv], type: Gin, map: "idx_questions_search")
   @@map("questions")
 }
 

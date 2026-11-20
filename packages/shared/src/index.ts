@@ -7,3 +7,4 @@ export * from './schemas/auth.schema.js';
 export * from './schemas/academics.schema.js';
 export * from './schemas/people.schema.js';
 export * from './schemas/question.schema.js';
+export * from './schemas/question-import.js';

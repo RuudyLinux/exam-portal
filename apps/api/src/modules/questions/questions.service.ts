@@ -56,7 +56,23 @@ export class QuestionsService {
     return { subjectId: { in: await this.scope.assignedSubjectIds(BigInt(user.id)) } };
   }
 
+  /**
+   * Ids whose text matches the full-text query. websearch_to_tsquery accepts
+   * plain user input (quotes, minus, "or") and never raises a syntax error,
+   * which a raw to_tsquery on typed text would.
+   */
+  private async fullTextIds(q: string): Promise<bigint[]> {
+    const rows = await this.prisma.$queryRaw<{ id: bigint }[]>`
+      SELECT id FROM questions
+      WHERE deleted_at IS NULL
+        AND search_tsv @@ websearch_to_tsquery('simple', ${q})
+      ORDER BY ts_rank(search_tsv, websearch_to_tsquery('simple', ${q})) DESC
+      LIMIT 5000`;
+    return rows.map((r) => r.id);
+  }
+
   async list(user: AuthenticatedUser, query: ListQuestionsInput) {
+    const matchedIds = query.q ? await this.fullTextIds(query.q) : [];
     const where: Prisma.QuestionWhereInput = {
       AND: [
         await this.subjectFilter(user),
@@ -72,6 +88,7 @@ export class QuestionsService {
         query.q
           ? {
               OR: [
+                { id: { in: matchedIds } },
                 { body: { contains: query.q, mode: 'insensitive' } },
                 { explanation: { contains: query.q, mode: 'insensitive' } },
                 { options: { some: { body: { contains: query.q, mode: 'insensitive' } } } },
@@ -160,6 +177,7 @@ export class QuestionsService {
         type: input.type,
         difficulty: input.difficulty,
         body: input.body,
+        imagePath: input.imagePath ?? null,
         explanation: input.explanation ?? null,
         defaultMarks: input.defaultMarks,
         defaultNegativeMarks: input.defaultNegativeMarks,
@@ -169,6 +187,7 @@ export class QuestionsService {
         options: {
           create: input.options.map((o, i) => ({
             body: o.body,
+            imagePath: o.imagePath ?? null,
             isCorrect: o.isCorrect,
             sortOrder: i,
           })),
@@ -201,6 +220,7 @@ export class QuestionsService {
           type: input.type,
           difficulty: input.difficulty,
           body: input.body,
+          imagePath: input.imagePath ?? null,
           explanation: input.explanation ?? null,
           defaultMarks: input.defaultMarks,
           defaultNegativeMarks: input.defaultNegativeMarks,
@@ -209,6 +229,7 @@ export class QuestionsService {
           options: {
             create: input.options.map((o, i) => ({
               body: o.body,
+              imagePath: o.imagePath ?? null,
               isCorrect: o.isCorrect,
               sortOrder: i,
             })),
@@ -234,6 +255,7 @@ export class QuestionsService {
         type: src.type,
         difficulty: src.difficulty,
         body: src.body,
+        imagePath: src.imagePath,
         explanation: src.explanation,
         defaultMarks: src.defaultMarks,
         defaultNegativeMarks: src.defaultNegativeMarks,
@@ -242,6 +264,7 @@ export class QuestionsService {
         options: {
           create: src.options.map((o) => ({
             body: o.body,
+            imagePath: o.imagePath,
             isCorrect: o.isCorrect,
             sortOrder: o.sortOrder,
           })),

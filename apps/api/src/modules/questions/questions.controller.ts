@@ -3,14 +3,20 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
   Post,
   Put,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
+  ERROR_CODES,
+  type ImportPreview,
   createQuestionSchema,
   listQuestionsSchema,
   updateQuestionSchema,
@@ -24,6 +30,11 @@ import { Audit, CurrentUser, RequirePermission, Scope } from '../../common/decor
 import { AppException } from '../../common/errors/app-exception';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { QuestionsService } from './questions.service';
+import { QuestionImportService } from './question-import.service';
+import { ImageService } from './image.service';
+
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_ZIP_BYTES = 100 * 1024 * 1024;
 
 /** Ids are BIGINT; a malformed one is a 404, not a server error. */
 function parseId(raw: string): bigint {
@@ -39,7 +50,11 @@ function parseId(raw: string): bigint {
  */
 @Controller('questions')
 export class QuestionsController {
-  constructor(private readonly questions: QuestionsService) {}
+  constructor(
+    private readonly questions: QuestionsService,
+    private readonly imports: QuestionImportService,
+    private readonly images: ImageService,
+  ) {}
 
   @Get()
   @RequirePermission('question.view')
@@ -55,6 +70,45 @@ export class QuestionsController {
   @RequirePermission('question.view')
   stats(@CurrentUser() user: AuthenticatedUser) {
     return this.questions.stats(user);
+  }
+
+  @Get('import/template')
+  @RequirePermission('question.import')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="questions.csv"')
+  importTemplate(): string {
+    return QuestionImportService.template();
+  }
+
+  /** Dry run by default; ?commit=true writes, and only when the dry run is clean. */
+  @Post('import')
+  @RequirePermission('question.import')
+  @Audit('question.import', 'import_job')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_ZIP_BYTES } }))
+  importZip(
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Query('commit') commit?: string,
+  ): Promise<ImportPreview> {
+    if (!file) {
+      throw AppException.badRequest(ERROR_CODES.VALIDATION_FAILED, 'No file was uploaded.');
+    }
+    return this.imports.process(file.buffer, file.originalname, user, commit === 'true');
+  }
+
+  /** Re-encodes the upload and returns the stored name to put in `imagePath`. */
+  @Post('images')
+  @RequirePermission('question.create')
+  @Audit('question.image_upload', 'question_image')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_BYTES } }))
+  async uploadImage(
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ): Promise<{ path: string }> {
+    if (!file) {
+      throw AppException.badRequest(ERROR_CODES.VALIDATION_FAILED, 'No file was uploaded.');
+    }
+    return { path: await this.images.processAndStore(file.buffer) };
   }
 
   @Get(':id')

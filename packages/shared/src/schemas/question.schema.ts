@@ -51,7 +51,12 @@ export function optionProblems(type: QuestionType, options: readonly OptionDraft
   return problems;
 }
 
+/** Stored image names are content hashes produced by the server, never client paths. */
+export const IMAGE_NAME_PATTERN = /^[a-f0-9]{32}\.webp$/;
+const imageName = z.string().regex(IMAGE_NAME_PATTERN, 'Invalid image reference');
+
 const optionSchema = z.object({
+  imagePath: imageName.nullish(),
   body: z.string().trim().min(1, 'Option text is required').max(2000),
   isCorrect: z.boolean(),
 });
@@ -68,6 +73,7 @@ const questionFields = z.object({
   topicId: z.coerce.number().int().positive().nullish(),
   type: z.enum(QUESTION_TYPES).default('SINGLE_CORRECT'),
   difficulty: z.enum(DIFFICULTIES).default('MEDIUM'),
+  imagePath: imageName.nullish(),
   body: z.string().trim().min(1, 'Question text is required').max(10_000),
   explanation: z.string().trim().max(10_000).nullish(),
   defaultMarks: marks.default(4),

@@ -94,6 +94,14 @@ const ROUTES: Route[] = [
   { method: 'GET', path: '/questions/stats', adminOnly: false, perm: 'question.view' },
   { method: 'GET', path: `/questions/${NOPE}`, adminOnly: false, perm: 'question.view' },
   { method: 'POST', path: '/questions', adminOnly: false, perm: 'question.create' },
+  {
+    method: 'GET',
+    path: '/questions/import/template',
+    adminOnly: false,
+    perm: 'question.import',
+  },
+  { method: 'POST', path: '/questions/import', adminOnly: false, perm: 'question.import' },
+  { method: 'POST', path: '/questions/images', adminOnly: false, perm: 'question.create' },
   { method: 'PUT', path: `/questions/${NOPE}`, adminOnly: false, perm: 'question.edit' },
   { method: 'DELETE', path: `/questions/${NOPE}`, adminOnly: false, perm: 'question.delete' },
   {
