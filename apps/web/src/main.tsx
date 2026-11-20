@@ -4,6 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 
 import { AppRouter } from './router';
 import { queryClient } from './lib/query-client';
+import 'katex/dist/katex.min.css';
 import './styles/index.css';
 
 const container = document.getElementById('root');

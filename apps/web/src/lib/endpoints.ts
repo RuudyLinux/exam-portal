@@ -156,3 +156,95 @@ export const imports = {
     });
   },
 };
+
+export interface ChapterRow {
+  id: number;
+  subjectId: number;
+  name: string;
+  sortOrder: number;
+}
+
+export interface TopicRow {
+  id: number;
+  chapterId: number;
+  name: string;
+}
+
+export type QuestionStatusValue = 'DRAFT' | 'ACTIVE' | 'RETIRED';
+
+export interface QuestionListRow {
+  id: string;
+  subjectId: number;
+  chapterId: number | null;
+  topicId: number | null;
+  type: 'SINGLE_CORRECT' | 'MULTI_CORRECT';
+  difficulty: 'EASY' | 'MEDIUM' | 'HARD';
+  body: string;
+  defaultMarks: string;
+  defaultNegativeMarks: string;
+  status: QuestionStatusValue;
+  version: number;
+  subject: { id: number; code: string; name: string };
+  chapter: { id: number; name: string } | null;
+  topic: { id: number; name: string } | null;
+  _count: { options: number };
+}
+
+export interface QuestionDetail extends Omit<QuestionListRow, '_count'> {
+  imagePath: string | null;
+  explanation: string | null;
+  options: { id: string; body: string; imagePath: string | null; isCorrect: boolean }[];
+}
+
+export interface QuestionStats {
+  total: number;
+  byStatus: { status: QuestionStatusValue; count: number }[];
+  byDifficulty: { difficulty: string; count: number }[];
+  bySubject: { subjectId: number; status: QuestionStatusValue; count: number }[];
+}
+
+export interface QuestionFilters {
+  page?: number;
+  limit?: number;
+  q?: string;
+  subjectId?: number;
+  chapterId?: number;
+  difficulty?: string;
+  status?: string;
+  type?: string;
+}
+
+export const curriculum = {
+  chapters: (subjectId: number) => apiFetch<ChapterRow[]>(`/chapters${qs({ subjectId })}`),
+  topics: (chapterId: number) => apiFetch<TopicRow[]>(`/topics${qs({ chapterId })}`),
+};
+
+export const questions = {
+  list: (params: QuestionFilters) =>
+    apiFetch<Paginated<QuestionListRow>>(`/questions${qs({ ...params })}`),
+  get: (id: string) => apiFetch<QuestionDetail>(`/questions/${id}`),
+  stats: () => apiFetch<QuestionStats>('/questions/stats'),
+  create: (body: unknown) => apiFetch<QuestionDetail>('/questions', { method: 'POST', body }),
+  update: (id: string, body: unknown) =>
+    apiFetch<QuestionDetail>(`/questions/${id}`, { method: 'PUT', body }),
+  remove: (id: string) => apiFetch<void>(`/questions/${id}`, { method: 'DELETE' }),
+  duplicate: (id: string) =>
+    apiFetch<QuestionDetail>(`/questions/${id}/duplicate`, { method: 'POST' }),
+  approve: (id: string) => apiFetch<QuestionDetail>(`/questions/${id}/approve`, { method: 'POST' }),
+  retire: (id: string) => apiFetch<QuestionDetail>(`/questions/${id}/retire`, { method: 'POST' }),
+  uploadImage: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return apiFetch<{ path: string }>('/questions/images', { method: 'POST', formData: form });
+  },
+  importZip: (file: File, commit: boolean) => {
+    const form = new FormData();
+    form.append('file', file);
+    return apiFetch<ImportPreview>(`/questions/import${qs({ commit: String(commit) })}`, {
+      method: 'POST',
+      formData: form,
+    });
+  },
+};
+
+export const questionImageUrl = (name: string): string => `/api/v1/media/questions/${name}`;

@@ -10,6 +10,7 @@ import { AdminDashboard } from './features/admin/dashboard/AdminDashboard';
 import { StudentsPage } from './features/admin/students/StudentsPage';
 import { StaffPage } from './features/admin/staff/StaffPage';
 import { AcademicsPage } from './features/admin/academics/AcademicsPage';
+import { QuestionBankPage } from './features/questions/QuestionBankPage';
 import { StaffDashboard } from './features/staff/StaffDashboard';
 import { StudentDashboard } from './features/student/StudentDashboard';
 
@@ -44,7 +45,7 @@ const router = createBrowserRouter([
       { path: 'students', element: <StudentsPage /> },
       { path: 'staff', element: <StaffPage /> },
       { path: 'academics', element: <AcademicsPage /> },
-      { path: 'questions', element: soon('Question Bank', 'Phase 2') },
+      { path: 'questions', element: <QuestionBankPage /> },
       { path: 'exams', element: soon('Examinations', 'Phase 3') },
       { path: 'monitoring', element: soon('Live Monitoring', 'Phase 7') },
       { path: 'results', element: soon('Results', 'Phase 5') },
@@ -63,7 +64,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <StaffDashboard /> },
       { path: 'students', element: <StudentsPage /> },
-      { path: 'questions', element: soon('Question Bank', 'Phase 2') },
+      { path: 'questions', element: <QuestionBankPage /> },
       { path: 'exams', element: soon('Examinations', 'Phase 3') },
       { path: 'monitoring', element: soon('Live Monitoring', 'Phase 7') },
       { path: 'results', element: soon('Results', 'Phase 5') },
