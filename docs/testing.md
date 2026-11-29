@@ -2,11 +2,11 @@
 
 ## Three databases, never mixed
 
-| Database      | Used by                     | Data                                          |
-| ------------- | --------------------------- | --------------------------------------------- |
-| `exam_portal` | `pnpm dev`, manual testing  | Development data. Never real students.        |
-| `exam_test`   | Integration tests only      | Disposable. Tests create and leave rows here. |
-| production    | The deployed server         | Real data. No tests, no seeds beyond admin.   |
+| Database      | Used by                    | Data                                          |
+| ------------- | -------------------------- | --------------------------------------------- |
+| `exam_portal` | `pnpm dev`, manual testing | Development data. Never real students.        |
+| `exam_test`   | Integration tests only     | Disposable. Tests create and leave rows here. |
+| production    | The deployed server        | Real data. No tests, no seeds beyond admin.   |
 
 Integration tests write rows into tables that are append-only by design
 (`audit_logs`, `response_events`, `security_events`, `exam_submissions`). Rows

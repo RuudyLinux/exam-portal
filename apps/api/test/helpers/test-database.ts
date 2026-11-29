@@ -23,7 +23,9 @@ export function resolveTestDatabaseUrl(env: NodeJS.ProcessEnv): string {
   if (env.DATABASE_URL) {
     const dev = parse(env.DATABASE_URL, 'DATABASE_URL');
     if (dev.host === test.host && dev.port === test.port && dev.db === test.db) {
-      throw new Error('TEST_DATABASE_URL is the same database as DATABASE_URL. Use a separate one.');
+      throw new Error(
+        'TEST_DATABASE_URL is the same database as DATABASE_URL. Use a separate one.',
+      );
     }
   }
   return raw;
