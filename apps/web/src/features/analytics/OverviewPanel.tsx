@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Card, CardHeader, EmptyState, StatCard } from '../../components/ui';
+import { Activity, CalendarClock, CheckCircle2, MonitorPlay, TrendingUp } from 'lucide-react';
+import { Card, CardHeader, EmptyState, Skeleton, StatCard } from '../../components/ui';
 import { analytics } from '../../lib/endpoints';
 import { Meter } from './charts';
 
@@ -13,27 +14,48 @@ export function OverviewPanel({ base }: { base: '/admin' | '/staff' }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Sitting now" value={o?.sittingNow ?? '—'} />
-        <StatCard label="Live exams" value={o ? (exams.LIVE ?? 0) : '—'} />
+        <StatCard
+          label="Sitting now"
+          value={o?.sittingNow ?? '—'}
+          accent
+          icon={<MonitorPlay className="h-4 w-4" />}
+        />
+        <StatCard
+          label="Live exams"
+          value={o ? (exams.LIVE ?? 0) : '—'}
+          icon={<Activity className="h-4 w-4" />}
+        />
         <StatCard
           label="Scheduled"
           value={o ? (exams.PUBLISHED ?? 0) : '—'}
           hint={o ? `${exams.DRAFT ?? 0} in draft` : undefined}
+          icon={<CalendarClock className="h-4 w-4" />}
         />
-        <StatCard label="Closed" value={o ? (exams.CLOSED ?? 0) : '—'} />
+        <StatCard
+          label="Closed"
+          value={o ? (exams.CLOSED ?? 0) : '—'}
+          icon={<CheckCircle2 className="h-4 w-4" />}        />
       </div>
 
       <Card>
-        <CardHeader title="Recent exams" />
+        <CardHeader
+          title="Recent exams"
+          description="Average score and completion"
+          icon={<TrendingUp className="h-4 w-4" />}
+        />
         {q.isLoading ? (
-          <EmptyState title="Loading…" />
+          <div className="flex flex-col gap-4 p-5">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-3/4" />
+          </div>
         ) : !o || o.trend.length === 0 ? (
           <EmptyState
             title="No exams have run yet"
             hint="Averages appear here after the first one."
           />
         ) : (
-          <ul className="flex flex-col gap-3 p-5">
+          <ul className="flex flex-col gap-4 p-5">
             {o.trend.map((t) => (
               <li key={t.examId}>
                 <Meter
@@ -42,7 +64,7 @@ export function OverviewPanel({ base }: { base: '/admin' | '/staff' }) {
                   right={`${t.avgPercentage ?? '—'}% avg · ${t.completed}/${t.eligible} finished`}
                 />
                 <Link
-                  className="text-brand text-xs underline"
+                  className="text-brand mt-1 inline-block text-xs font-semibold hover:underline"
                   to={`${base}/results/${t.examId}/analytics`}
                 >
                   Open analytics

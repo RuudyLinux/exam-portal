@@ -41,17 +41,17 @@ export function Meter({
   tone?: 'brand' | 'danger' | 'success';
 }) {
   const w = Math.max(0, Math.min(100, pct ?? 0));
-  const fill = tone === 'danger' ? 'bg-danger' : tone === 'success' ? 'bg-success' : 'bg-brand';
+  const fill = tone === 'danger' ? 'bg-danger' : tone === 'success' ? 'bg-success' : 'bg-brand-gradient';
   return (
     <div>
       <div className="flex justify-between gap-3 text-sm">
-        <span className="text-ink truncate">{label}</span>
+        <span className="text-ink truncate font-medium">{label}</span>
         <span className="text-ink-muted shrink-0 tabular-nums">
           {right ?? (pct === null ? '—' : `${pct}%`)}
         </span>
       </div>
-      <div className="bg-surface-sunken mt-1 h-2 rounded">
-        <div className={`${fill} h-2 rounded`} style={{ width: `${w}%` }} />
+      <div className="bg-surface-sunken mt-1.5 h-2 overflow-hidden rounded-full">
+        <div className={`${fill} h-2 rounded-full`} style={{ width: `${w}%` }} />
       </div>
     </div>
   );
