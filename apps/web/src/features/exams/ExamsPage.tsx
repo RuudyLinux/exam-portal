@@ -20,11 +20,23 @@ export const STATUS_TONE: Record<
   ExamStatusValue,
   'warning' | 'info' | 'success' | 'neutral' | 'danger'
 > = {
-  DRAFT: 'warning',
+  DRAFT: 'neutral',
+  READY_FOR_PUBLICATION: 'warning',
   PUBLISHED: 'info',
   LIVE: 'success',
   CLOSED: 'neutral',
   CANCELLED: 'danger',
+  REJECTED: 'danger',
+};
+
+const STATUS_TAB_LABEL: Record<ExamStatusValue, string> = {
+  DRAFT: 'Draft',
+  READY_FOR_PUBLICATION: 'Ready for publication',
+  PUBLISHED: 'Published',
+  LIVE: 'Live',
+  CLOSED: 'Closed',
+  CANCELLED: 'Cancelled',
+  REJECTED: 'Rejected',
 };
 
 export const titleCase = (s: string): string => s.charAt(0) + s.slice(1).toLowerCase();
@@ -128,9 +140,9 @@ export function ExamsPage() {
         }}
         items={[
           { value: 'ALL', label: 'All' },
-          ...(['DRAFT', 'PUBLISHED', 'LIVE', 'CLOSED', 'CANCELLED'] as const).map((s) => ({
+          ...(Object.keys(STATUS_TAB_LABEL) as ExamStatusValue[]).map((s) => ({
             value: s,
-            label: titleCase(s),
+            label: STATUS_TAB_LABEL[s],
           })),
         ]}
       >

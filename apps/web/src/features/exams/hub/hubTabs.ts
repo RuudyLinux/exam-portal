@@ -26,9 +26,11 @@ export function isHubTab(value: string | undefined): value is HubTab {
   return (HUB_TABS as readonly string[]).includes(value ?? '');
 }
 
-const OPEN: ExamStatus[] = ['DRAFT', 'PUBLISHED'];
+// SEB setup stays possible while an exam awaits review: it is machine
+// configuration, not part of the submitted version.
+const OPEN: ExamStatus[] = ['DRAFT', 'READY_FOR_PUBLICATION', 'PUBLISHED'];
 const MONITORABLE: ExamStatus[] = ['PUBLISHED', 'LIVE'];
-const HAS_RESULTS = (s: ExamStatus) => s !== 'DRAFT' && s !== 'CANCELLED';
+const HAS_RESULTS = (s: ExamStatus) => s === 'PUBLISHED' || s === 'LIVE' || s === 'CLOSED';
 
 /**
  * Which tabs one exam shows. Mirrors exactly what the pages allowed before the

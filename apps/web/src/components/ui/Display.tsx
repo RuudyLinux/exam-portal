@@ -8,10 +8,15 @@ export function Skeleton({ className }: { className?: string }) {
 
 const STATUS_STYLE: Record<ExamStatus, { label: string; className: string }> = {
   DRAFT: { label: 'Draft', className: 'bg-surface-sunken text-ink-muted' },
+  READY_FOR_PUBLICATION: {
+    label: 'Ready for publication',
+    className: 'bg-warning-subtle text-warning',
+  },
   PUBLISHED: { label: 'Published', className: 'bg-info-subtle text-info' },
   LIVE: { label: 'Live', className: 'bg-success-subtle text-success' },
   CLOSED: { label: 'Closed', className: 'bg-brand-subtle text-brand' },
   CANCELLED: { label: 'Cancelled', className: 'bg-danger-subtle text-danger' },
+  REJECTED: { label: 'Rejected', className: 'bg-danger-subtle text-danger' },
 };
 
 export function StatusPill({ status }: { status: ExamStatus }) {

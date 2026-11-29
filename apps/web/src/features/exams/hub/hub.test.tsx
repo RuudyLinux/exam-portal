@@ -13,6 +13,7 @@ const get = vi.fn();
 vi.mock('../../../lib/endpoints', () => ({
   exams: {
     get: (id: string) => get(id),
+    submissions: vi.fn().mockResolvedValue([]),
     eligible: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }),
     preview: vi.fn(),
     publish: vi.fn(),

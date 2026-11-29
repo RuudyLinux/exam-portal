@@ -3,6 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   Activity,
+  CornerUpLeft,
+  History,
+  Lock,
+  Ban,
+  FileCheck2,
   BarChart3,
   CalendarDays,
   Check,
@@ -19,7 +24,26 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { Alert, Button, Card, CardHeader, DialogFrame, EmptyState, Skeleton, StatusPill, TabPanel, Table, Tabs, Td, TextField, Th } from '../../../components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  Dialog,
+  DialogFrame,
+  EmptyState,
+  Skeleton,
+  StatusPill,
+  TabPanel,
+  Table,
+  Tabs,
+  Td,
+  TextField,
+  TextareaField,
+  Th,
+  toast,
+} from '../../../components/ui';
 import { RichText } from '../../../components/RichText';
 import { ApiError } from '../../../lib/api';
 import {
@@ -29,6 +53,8 @@ import {
   students,
   type ExamDetail,
   type ExamPreview,
+  type ExamSubmissionRow,
+  type SubmissionOutcomeValue,
   type ExamStatusValue,
 } from '../../../lib/endpoints';
 import { hasPermission, useSession } from '../../auth/useAuth';
@@ -64,17 +90,38 @@ export function ExamHubPage() {
 
   const [previewing, setPreviewing] = useState<ExamPreview | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [deciding, setDeciding] = useState<'return' | 'reject' | null>(null);
 
   const exam = useQuery({ queryKey: ['exam', id], queryFn: () => exams.get(id!) });
+  const history = useQuery({
+    queryKey: ['exam-submissions', id],
+    queryFn: () => exams.submissions(id!),
+  });
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['exam', id] });
+    void queryClient.invalidateQueries({ queryKey: ['exam-submissions', id] });
     void queryClient.invalidateQueries({ queryKey: ['exams'] });
     void queryClient.invalidateQueries({ queryKey: ['eligible', id] });
   };
 
   const preview = useMutation({ mutationFn: () => exams.preview(id!), onSuccess: setPreviewing });
-  const publish = useMutation({ mutationFn: () => exams.publish(id!), onSuccess: refresh });
+  // A stale submission is sent back to draft by the server, so refresh either way.
+  const publish = useMutation({
+    mutationFn: () => exams.publish(id!),
+    onSuccess: () => {
+      refresh();
+      toast.success('Exam published');
+    },
+    onError: refresh,
+  });
+  const submit = useMutation({
+    mutationFn: () => exams.submit(id!),
+    onSuccess: () => {
+      refresh();
+      toast.success('Submitted for publication');
+    },
+  });
   const remove = useMutation({
     mutationFn: () => exams.remove(id!),
     onSuccess: () => {
@@ -111,7 +158,15 @@ export function ExamHubPage() {
   }
 
   const isDraft = e.status === 'DRAFT';
+  const ready = e.status === 'READY_FOR_PUBLICATION';
+  const isAdmin = user?.role === 'ADMIN';
   const open = e.status === 'DRAFT' || e.status === 'PUBLISHED';
+  const versions = history.data ?? [];
+  const latest = versions[0];
+  const stale =
+    publish.error instanceof ApiError && publish.error.code === 'SUBMISSION_STALE'
+      ? ((publish.error.details?.changed as string[] | undefined) ?? [])
+      : null;
   const problems =
     publish.error instanceof ApiError
       ? (publish.error.details?.problems as string[] | undefined)
@@ -178,14 +233,54 @@ export function ExamHubPage() {
             >
               Preview paper
             </Button>
-            {isDraft && can('exam.publish') ? (
+            {isDraft && !isAdmin && can('exam.edit') ? (
+              <Button
+                variant="gradient"
+                icon={<FileCheck2 className="h-4 w-4" />}
+                loading={submit.isPending}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      'Submit this exam for publication? It will be locked until an Admin publishes it or returns it to you.',
+                    )
+                  ) {
+                    submit.mutate();
+                  }
+                }}
+              >
+                Submit for publication
+              </Button>
+            ) : null}
+            {isAdmin && ready && can('exam.publish') ? (
+              <>
+                <Button
+                  variant="secondary"
+                  icon={<CornerUpLeft className="h-4 w-4" />}
+                  onClick={() => setDeciding('return')}
+                >
+                  Return for changes
+                </Button>
+                <Button
+                  variant="ghost"
+                  icon={<Ban className="h-4 w-4" />}
+                  onClick={() => setDeciding('reject')}
+                >
+                  Reject
+                </Button>
+              </>
+            ) : null}
+            {isAdmin && (isDraft || ready) && can('exam.publish') ? (
               <Button
                 variant="gradient"
                 icon={<Send className="h-4 w-4" />}
                 loading={publish.isPending}
                 onClick={() => {
                   if (
-                    window.confirm('Publish this exam? Its blueprint and marking will be locked.')
+                    window.confirm(
+                      ready
+                        ? `Publish version ${latest?.version ?? ''} exactly as submitted? Its blueprint, marking and roster will be locked.`
+                        : 'Publish this exam? Its blueprint and marking will be locked.',
+                    )
                   ) {
                     publish.mutate();
                   }
@@ -194,7 +289,7 @@ export function ExamHubPage() {
                 Publish
               </Button>
             ) : null}
-            {open && user?.role === 'ADMIN' ? (
+            {(open || ready) && isAdmin ? (
               <Button variant="danger" onClick={() => setCancelOpen(true)}>
                 Cancel exam
               </Button>
@@ -214,12 +309,47 @@ export function ExamHubPage() {
       </header>
 
       <div className="mb-4 flex flex-col gap-3">
+        {ready && !isAdmin ? (
+          <Notice tone="info" icon={<Lock className="h-4 w-4" />} label="Awaiting review">
+            Awaiting admin review. This exam is locked until an Admin publishes it or returns it
+            to you.
+          </Notice>
+        ) : null}
+        {ready && isAdmin && latest ? (
+          <Notice tone="warning" icon={<FileCheck2 className="h-4 w-4" />} label="Submitted">
+            Version {latest.version} submitted by {latest.submittedBy?.fullName ?? 'a former user'} on{' '}
+            {new Date(latest.submittedAt).toLocaleString()}. Publishing uses exactly this version.
+          </Notice>
+        ) : null}
+        {isDraft && latest?.outcome === 'RETURNED' ? (
+          <Notice tone="warning" icon={<CornerUpLeft className="h-4 w-4" />} label="Returned for changes">
+            <span className="font-semibold">Returned by {latest.decidedBy?.fullName ?? 'an Admin'}:</span>{' '}
+            <span>{latest.decisionNote}</span>
+          </Notice>
+        ) : null}
+        {isDraft && latest?.outcome === 'INVALIDATED' && !stale ? (
+          <Notice tone="warning" icon={<History className="h-4 w-4" />} label="Submission invalidated">
+            {latest.decisionNote}
+          </Notice>
+        ) : null}
+        {e.status === 'REJECTED' ? (
+          <Notice tone="danger" icon={<Ban className="h-4 w-4" />} label="Rejected">
+            <span className="font-semibold">Rejected by {latest?.decidedBy?.fullName ?? 'an Admin'}:</span>{' '}
+            <span>{latest?.decisionNote}</span>
+          </Notice>
+        ) : null}
+        {stale ? (
+          <Alert tone="warning" title="Not published: the exam changed after it was submitted">
+            Changed: {stale.join(', ')}. It is back in draft and must be resubmitted.
+          </Alert>
+        ) : null}
+        {errorText(submit.error) ? <Alert tone="danger">{errorText(submit.error)}</Alert> : null}
         {e.status === 'CANCELLED' ? (
           <Alert tone="danger" title="This exam was cancelled">
             {e.cancelReason}
           </Alert>
         ) : null}
-        {publish.error ? (
+        {publish.error && !stale ? (
           <Alert tone="danger" title={errorText(publish.error) ?? undefined}>
             {problems && problems.length > 1 ? (
               <ul className="mt-1 list-disc pl-5">
@@ -249,7 +379,12 @@ export function ExamHubPage() {
       >
         <TabPanel value={tab}>
           {tab === 'overview' ? (
-            <OverviewTab exam={e} canAssign={can('exam.assign') && open} onSaved={refresh} />
+            <OverviewTab
+              exam={e}
+              canAssign={can('exam.assign') && open}
+              onSaved={refresh}
+              versions={versions}
+            />
           ) : tab === 'questions' ? (
             <Card>
               <CardHeader
@@ -282,6 +417,18 @@ export function ExamHubPage() {
 
       {previewing ? (
         <PreviewDialog preview={previewing} onClose={() => setPreviewing(null)} />
+      ) : null}
+      {deciding ? (
+        <DecisionDialog
+          kind={deciding}
+          examId={e.id}
+          version={latest?.version}
+          onClose={() => setDeciding(null)}
+          onDone={() => {
+            setDeciding(null);
+            refresh();
+          }}
+        />
       ) : null}
       {cancelOpen ? (
         <CancelDialog
@@ -365,10 +512,12 @@ function OverviewTab({
   exam: e,
   canAssign,
   onSaved,
+  versions,
 }: {
   exam: ExamDetail;
   canAssign: boolean;
   onSaved: () => void;
+  versions: ExamSubmissionRow[];
 }) {
   return (
     <div className="flex flex-col gap-5">
@@ -398,6 +547,8 @@ function OverviewTab({
       </Card>
 
       <AssignmentCard exam={e} canAssign={canAssign} onSaved={onSaved} />
+
+      <SubmissionHistory versions={versions} />
     </div>
   );
 }
@@ -754,5 +905,173 @@ function CancelDialog({
           </Button>
         </div>
     </DialogFrame>
+  );
+}
+
+const NOTICE_TONE = {
+  info: 'bg-info-subtle text-info',
+  warning: 'bg-warning-subtle text-warning',
+  danger: 'bg-danger-subtle text-danger',
+} as const;
+
+/** A labelled, non-interrupting status line (role=status, unlike Alert). */
+function Notice({
+  tone,
+  icon,
+  label,
+  children,
+}: {
+  tone: keyof typeof NOTICE_TONE;
+  icon: React.ReactNode;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      role="status"
+      aria-label={label}
+      className={`rounded-card flex items-start gap-2.5 border border-current/10 px-4 py-3 text-sm ${NOTICE_TONE[tone]}`}
+    >
+      <span className="mt-0.5 shrink-0">{icon}</span>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+const OUTCOME_LABEL: Record<SubmissionOutcomeValue, string> = {
+  PENDING: 'Awaiting review',
+  PUBLISHED: 'Published',
+  RETURNED: 'Returned',
+  REJECTED: 'Rejected',
+  INVALIDATED: 'Invalidated',
+};
+
+const OUTCOME_TONE: Record<SubmissionOutcomeValue, 'warning' | 'success' | 'info' | 'danger' | 'neutral'> = {
+  PENDING: 'warning',
+  PUBLISHED: 'success',
+  RETURNED: 'info',
+  REJECTED: 'danger',
+  INVALIDATED: 'neutral',
+};
+
+function SubmissionHistory({ versions }: { versions: ExamSubmissionRow[] }) {
+  return (
+    <Card>
+      <section aria-label="Submission history">
+        <CardHeader
+          title="Submission history"
+          description="Every version handed to an Admin for publication."
+          icon={<History className="h-4 w-4" />}
+        />
+        {versions.length === 0 ? (
+          <p className="text-ink-subtle px-5 py-6 text-sm">Not submitted yet.</p>
+        ) : (
+          <ol className="divide-border divide-y">
+            {versions.map((v) => (
+              <li key={v.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 px-5 py-3.5">
+                <span className="text-ink w-24 shrink-0 text-sm font-semibold">Version {v.version}</span>
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="text-ink-muted">
+                    Submitted by {v.submittedBy?.fullName ?? 'a former user'} ·{' '}
+                    {new Date(v.submittedAt).toLocaleString()}
+                  </p>
+                  {v.decidedAt ? (
+                    <p className="text-ink-subtle text-xs">
+                      {OUTCOME_LABEL[v.outcome]} by {v.decidedBy?.fullName ?? 'the system'} ·{' '}
+                      {new Date(v.decidedAt).toLocaleString()}
+                    </p>
+                  ) : null}
+                  {v.decisionNote ? <p className="text-ink mt-1">{v.decisionNote}</p> : null}
+                </div>
+                <Badge tone={OUTCOME_TONE[v.outcome]}>{OUTCOME_LABEL[v.outcome]}</Badge>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </Card>
+  );
+}
+
+const DECISION = {
+  return: {
+    title: 'Return for changes',
+    field: 'Feedback for the author',
+    hint: 'What must change before this can be published? At least 10 characters.',
+    confirm: 'Return to author',
+    variant: 'primary' as const,
+  },
+  reject: {
+    title: 'Reject examination',
+    field: 'Reason for rejection',
+    hint: 'Rejection is final: the exam cannot be resubmitted. At least 10 characters.',
+    confirm: 'Reject examination',
+    variant: 'danger' as const,
+  },
+};
+
+function DecisionDialog({
+  kind,
+  examId,
+  version,
+  onClose,
+  onDone,
+}: {
+  kind: 'return' | 'reject';
+  examId: string;
+  version?: number;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [text, setText] = useState('');
+  const copy = DECISION[kind];
+  const run = useMutation({
+    mutationFn: () =>
+      kind === 'return'
+        ? exams.returnForChanges(examId, text.trim())
+        : exams.reject(examId, text.trim()),
+    onSuccess: () => {
+      toast.success(kind === 'return' ? 'Returned to the author' : 'Examination rejected');
+      onDone();
+    },
+  });
+  const ok = text.trim().length >= 10;
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      title={copy.title}
+      description={version ? `Version ${version}` : undefined}
+      size="sm"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant={copy.variant}
+            disabled={!ok}
+            loading={run.isPending}
+            onClick={() => run.mutate()}
+          >
+            {copy.confirm}
+          </Button>
+        </>
+      }
+    >
+      <TextareaField
+        label={copy.field}
+        hint={copy.hint}
+        value={text}
+        maxLength={2000}
+        onChange={(ev) => setText(ev.target.value)}
+      />
+      {errorText(run.error) ? (
+        <div className="mt-3">
+          <Alert tone="danger">{errorText(run.error)}</Alert>
+        </div>
+      ) : null}
+    </Dialog>
   );
 }

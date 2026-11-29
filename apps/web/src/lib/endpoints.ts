@@ -260,7 +260,29 @@ export const questionImageUrl = (name: string): string => `/api/v1/media/questio
 
 // ── examinations ────────────────────────────────────────────────────────────
 
-export type ExamStatusValue = 'DRAFT' | 'PUBLISHED' | 'LIVE' | 'CLOSED' | 'CANCELLED';
+export type ExamStatusValue =
+  | 'DRAFT'
+  | 'READY_FOR_PUBLICATION'
+  | 'PUBLISHED'
+  | 'LIVE'
+  | 'CLOSED'
+  | 'CANCELLED'
+  | 'REJECTED';
+
+export type SubmissionOutcomeValue = 'PENDING' | 'PUBLISHED' | 'RETURNED' | 'REJECTED' | 'INVALIDATED';
+
+/** One submitted version of an exam (publication handoff history). */
+export interface ExamSubmissionRow {
+  id: string;
+  version: number;
+  submittedAt: string;
+  outcome: SubmissionOutcomeValue;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  fingerprint: string;
+  submittedBy: { id: string; fullName: string; role: string } | null;
+  decidedBy: { id: string; fullName: string } | null;
+}
 
 export interface ExamListRow {
   id: string;
@@ -274,6 +296,12 @@ export interface ExamListRow {
   totalMarks: string;
   createdBy: { id: string; fullName: string };
   _count: { eligibleStudents: number };
+  /** Set while the exam awaits publication review. */
+  pendingSubmission?: {
+    version: number;
+    submittedAt: string;
+    submittedBy: { id: string; fullName: string } | null;
+  } | null;
 }
 
 export interface ExamRule {
@@ -372,6 +400,12 @@ export const exams = {
     apiFetch<Paginated<EligibleStudent>>(`/exams/${id}/eligible-students${qs({ page })}`),
   preview: (id: string) => apiFetch<ExamPreview>(`/exams/${id}/preview`, { method: 'POST' }),
   publish: (id: string) => apiFetch<ExamDetail>(`/exams/${id}/publish`, { method: 'POST' }),
+  submit: (id: string) => apiFetch<ExamDetail>(`/exams/${id}/submit`, { method: 'POST' }),
+  returnForChanges: (id: string, feedback: string) =>
+    apiFetch<ExamDetail>(`/exams/${id}/return`, { method: 'POST', body: { feedback } }),
+  reject: (id: string, reason: string) =>
+    apiFetch<ExamDetail>(`/exams/${id}/reject`, { method: 'POST', body: { reason } }),
+  submissions: (id: string) => apiFetch<ExamSubmissionRow[]>(`/exams/${id}/submissions`),
   cancel: (id: string, reason: string) =>
     apiFetch<ExamDetail>(`/exams/${id}/cancel`, { method: 'POST', body: { reason } }),
 };
