@@ -90,8 +90,9 @@ flow from separate client machines against a deployed server. It was written but
 available); expect to adjust it on first use.
 
 Finding while writing it: 300 simultaneous socket opens from the same machine were refused (an accept-queue
-overflow on Windows loopback). Real clients do not do this, and a proxy normally reuses upstream connections. `nginx.conf` does not currently configure upstream
-`keepalive`; adding it is worth trying if the lab server shows connection errors at the start of an exam.
+overflow on Windows loopback). Real clients do not do this, and a proxy normally reuses upstream connections.
+`nginx.conf` now keeps up to 64 idle upstream connections to the API (`keepalive 64`), so a lab pressing Start
+together does not open a fresh API socket per request.
 
 ## 4. Power loss and restore drill
 
@@ -115,10 +116,23 @@ A UPS gives the server time to shut down cleanly; it is not a substitute for thi
 
 ## 5. Load test setup, in brief
 
-To feed the k6 script: create the exam and students, then mint one session per student using
-`SessionService.create(userId, { userAgent })` from a short script that boots the Nest application context
-(the helper `startLiveApp` in `apps/api/test/helpers/live-app.ts` shows how), and write each `rawToken` signed
-the way `signedCookie` does there. Do not weaken sign-in limits to do this.
+Run it against a dedicated load database on the lab server (for example `exam_loadtest`; the name must
+contain `test`), never production. Point the deployed API at that database, then from a checkout with the
+same `SESSION_SECRET`:
+
+```bash
+TEST_DATABASE_URL=postgresql://exam_app:...@<server>:5432/exam_loadtest \nRUN_DB_TESTS=1 PREPARE_K6=1 LOAD_STUDENTS=<lab size> \n  pnpm --filter @exam/api exec vitest run test/k6-prepare.integration.test.ts
+```
+
+It creates the students, a published exam they are all assigned to, and one signed session each, writes
+`scripts/load/sessions.json` (gitignored: it holds live session cookies) and prints `EXAM_ID`. Then run k6
+from one or more client machines:
+
+```bash
+k6 run -e BASE=http://<server>:3000 -e EXAM_ID=<id> -e VUS=<lab size> scripts/load/exam-load.k6.js
+```
+
+Drop the load database afterwards. Sessions are minted directly, so sign-in limits are never weakened.
 
 ## 6. What this repository cannot verify
 
