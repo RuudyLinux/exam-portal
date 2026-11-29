@@ -9,6 +9,7 @@ import { feedReducer, initialFeed, summarizeRows, visibleRows } from './monitorF
 import { ExamMonitorPage } from './ExamMonitorPage';
 import { SessionDrawer } from './SessionDrawer';
 import { SecurityEventsPage } from './SecurityEventsPage';
+import { MonitoringPage } from './MonitoringPage';
 
 const row = (n: number, over: Partial<RosterRow> = {}): RosterRow => ({
   studentId: String(n),
@@ -147,6 +148,7 @@ const extraTime = vi.fn();
 const message = vi.fn();
 const events = vi.fn();
 const review = vi.fn();
+const live = vi.fn();
 let permissions: string[] = [];
 let role: 'ADMIN' | 'STAFF' = 'ADMIN';
 
@@ -162,6 +164,7 @@ vi.mock('../../lib/endpoints', () => ({
     terminate: (...a: unknown[]) => terminate(...a),
     extraTime: (...a: unknown[]) => extraTime(...a),
     message: (...a: unknown[]) => message(...a),
+    live: (...a: unknown[]) => live(...a),
   },
   securityEvents: {
     list: (...a: unknown[]) => events(...a),
@@ -463,5 +466,71 @@ describe('security events page', () => {
     await screen.findByText('detected by the server');
     expect(screen.queryByRole('button', { name: 'Review' })).not.toBeInTheDocument();
     expect(screen.getAllByText('Pending').length).toBe(2);
+  });
+});
+
+describe('monitoring list (redesign)', () => {
+  beforeEach(() => {
+    live.mockReset();
+    role = 'ADMIN';
+    permissions = ['exam.monitor'];
+    live.mockResolvedValue([
+      {
+        id: '7',
+        name: 'Mock',
+        status: 'LIVE',
+        windowStart: new Date().toISOString(),
+        windowEnd: new Date(Date.now() + 3_600_000).toISOString(),
+        durationMinutes: 60,
+        total: 10,
+        notStarted: 2,
+        connected: 6,
+        disconnected: 1,
+        finished: 1,
+      },
+    ]);
+  });
+
+  it('opens each exam on its hub monitor tab', async () => {
+    wrap(<MonitoringPage />, '/admin/monitoring', '/admin/monitoring');
+    expect(await screen.findByRole('link', { name: 'Mock' })).toHaveAttribute(
+      'href',
+      '/admin/exams/7/monitor',
+    );
+  });
+});
+
+describe('session drawer (redesign)', () => {
+  beforeEach(() => {
+    session.mockReset();
+    role = 'ADMIN';
+    permissions = ['exam.monitor'];
+    session.mockResolvedValue(detail());
+  });
+
+  it('closes on Escape', async () => {
+    const onClose = vi.fn();
+    wrap(<SessionDrawer sessionId="102" onClose={onClose} />, '/', '/');
+    await screen.findByText('Student 2');
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('security events (redesign)', () => {
+  beforeEach(() => {
+    events.mockReset();
+    role = 'STAFF';
+    permissions = ['security.view'];
+    events.mockResolvedValue({ data: [], meta: { page: 1, limit: 25, total: 0 } });
+  });
+
+  it('filters by severity from the table toolbar', async () => {
+    wrap(<SecurityEventsPage />, '/staff/security', '/staff/security');
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Severity' }), 'CRITICAL');
+    await waitFor(() =>
+      expect(events).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'CRITICAL', page: 1 })),
+    );
+    expect(await screen.findByText('No events')).toBeInTheDocument();
   });
 });

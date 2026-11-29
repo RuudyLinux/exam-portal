@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Badge, Button, Card, CardHeader, TextField } from '../../components/ui';
+import { Alert, Badge, Button, Card, CardHeader, Dialog, Drawer, TextField } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { monitoring } from '../../lib/endpoints';
 import { hasPermission, useSession } from '../auth/useAuth';
@@ -39,30 +39,25 @@ export function SessionDrawer({ sessionId, onClose }: { sessionId: string; onClo
   const can = (code: string) => hasPermission(user, code);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label="Session details"
-        className="bg-surface flex h-full w-full max-w-xl flex-col overflow-y-auto shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header className="border-border flex items-start justify-between border-b px-5 py-4">
-          <div>
-            <h2 className="text-ink text-base font-semibold">{d?.student.name ?? 'Loading…'}</h2>
-            {d ? (
-              <p className="text-ink-subtle text-xs">
-                {d.student.code} · {d.student.batch ?? 'no batch'} · attempt {d.attemptNo}
-              </p>
-            ) : null}
-          </div>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            Close
-          </Button>
-        </header>
+    <Drawer
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      title="Session details"
+      description={
+        d ? (
+          <>
+            <span className="text-ink font-semibold">{d.student.name}</span> · {d.student.code} ·{' '}
+            {d.student.batch ?? 'no batch'} · attempt {d.attemptNo}
+          </>
+        ) : (
+          'Loading…'
+        )
+      }
+      widthClass="w-full max-w-xl"
+    >
 
         {!d ? null : (
-          <div className="flex flex-col gap-5 p-5">
+          <div className="flex flex-col gap-5">
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <Badge
                 tone={
@@ -180,8 +175,6 @@ export function SessionDrawer({ sessionId, onClose }: { sessionId: string; onClo
             </Card>
           </div>
         )}
-      </aside>
-
       {action && d ? (
         <ActionDialog
           action={action}
@@ -194,7 +187,7 @@ export function SessionDrawer({ sessionId, onClose }: { sessionId: string; onClo
           }}
         />
       ) : null}
-    </div>
+    </Drawer>
   );
 }
 
@@ -249,42 +242,13 @@ function ActionDialog({
     (Number.isInteger(Number(minutes)) && Number(minutes) >= 1 && Number(minutes) <= 180);
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={copy.title}
-        className="rounded-card bg-surface w-full max-w-md p-5"
-      >
-        <h2 className="text-ink text-sm font-semibold">{copy.title}</h2>
-        <p className="text-ink-muted mt-1 text-sm">
-          <strong>{studentName}.</strong> {copy.body}
-        </p>
-        <div className="mt-4 flex flex-col gap-3">
-          {action === 'extra-time' ? (
-            <TextField
-              label="Minutes"
-              inputMode="numeric"
-              value={minutes}
-              onChange={(e) => setMinutes(e.target.value)}
-              hint="1 to 180"
-            />
-          ) : null}
-          <TextField
-            label="Reason (recorded with your name)"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-        </div>
-        {errText(run.error) ? (
-          <div className="mt-3">
-            <Alert tone="danger">{errText(run.error)}</Alert>
-          </div>
-        ) : null}
-        <div className="mt-4 flex justify-end gap-2">
+    <Dialog
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      title={copy.title}
+      size="sm"
+      footer={
+        <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
@@ -296,8 +260,33 @@ function ActionDialog({
           >
             {copy.confirm}
           </Button>
-        </div>
+        </>
+      }
+    >
+      <p className="text-ink-muted text-sm">
+        <strong className="text-ink">{studentName}.</strong> {copy.body}
+      </p>
+      <div className="mt-4 flex flex-col gap-3">
+        {action === 'extra-time' ? (
+          <TextField
+            label="Minutes"
+            inputMode="numeric"
+            value={minutes}
+            onChange={(e) => setMinutes(e.target.value)}
+            hint="1 to 180"
+          />
+        ) : null}
+        <TextField
+          label="Reason (recorded with your name)"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
       </div>
-    </div>
+      {errText(run.error) ? (
+        <div className="mt-3">
+          <Alert tone="danger">{errText(run.error)}</Alert>
+        </div>
+      ) : null}
+    </Dialog>
   );
 }

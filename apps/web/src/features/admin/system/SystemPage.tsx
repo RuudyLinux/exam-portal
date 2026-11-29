@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   CardHeader,
+  Dialog,
   EmptyState,
   PageHeader,
   StatCard,
@@ -14,6 +15,7 @@ import {
   TextField,
   Th,
 } from '../../../components/ui';
+import { Archive, HeartPulse, Network } from 'lucide-react';
 import { ApiError, saveBlob } from '../../../lib/api';
 import { system, type BackupRow, type NetCheck } from '../../../lib/endpoints';
 
@@ -63,6 +65,7 @@ function HealthCard() {
   return (
     <Card>
       <CardHeader
+        icon={<HeartPulse className="h-4 w-4" />}
         title="Health"
         action={
           h ? (
@@ -112,7 +115,7 @@ function NetworkCard() {
   const n = q.data;
   return (
     <Card>
-      <CardHeader title="Network" />
+      <CardHeader icon={<Network className="h-4 w-4" />} title="Network" />
       <div className="flex flex-col gap-4 p-5">
         {!n ? (
           <p className="text-ink-muted text-sm">Loading…</p>
@@ -177,6 +180,7 @@ function BackupsCard() {
   return (
     <Card>
       <CardHeader
+        icon={<Archive className="h-4 w-4" />}
         title="Backups"
         action={
           <Button size="sm" loading={create.isPending} onClick={() => create.mutate()}>
@@ -269,42 +273,13 @@ function RestoreDialog({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Restore backup"
-        className="rounded-card bg-surface w-full max-w-md p-5"
-      >
-        <h2 className="text-ink mb-1 text-sm font-semibold">Restore this backup?</h2>
-        <p className="text-ink-muted text-sm">
-          This <strong>replaces every record in the system</strong> with the contents of{' '}
-          <span className="font-mono text-xs">{backup.fileName}</span>, taken{' '}
-          {new Date(backup.createdAt).toLocaleString()}. Anything entered since then is lost. A
-          safety backup of the current state is taken first, so this can be undone.
-        </p>
-        {run.data ? (
-          <div className="mt-4">
-            <Alert tone="success" title="Restored">
-              Safety backup of the previous state: {run.data.safetyBackup}
-            </Alert>
-          </div>
-        ) : (
-          <div className="mt-4">
-            <TextField
-              label="Type RESTORE to confirm"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              autoComplete="off"
-            />
-          </div>
-        )}
-        {errText(run.error) ? (
-          <div className="mt-3">
-            <Alert tone="danger">{errText(run.error)}</Alert>
-          </div>
-        ) : null}
-        <div className="mt-4 flex justify-end gap-2">
+    <Dialog
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      title="Restore backup"
+      size="sm"
+      footer={
+        <>
           <Button variant="secondary" onClick={onClose}>
             {run.data ? 'Close' : 'Cancel'}
           </Button>
@@ -318,8 +293,37 @@ function RestoreDialog({
               Restore
             </Button>
           )}
+        </>
+      }
+    >
+      <p className="text-ink mb-1 text-sm font-semibold">Restore this backup?</p>
+      <p className="text-ink-muted text-sm">
+        This <strong>replaces every record in the system</strong> with the contents of{' '}
+        <span className="font-mono text-xs">{backup.fileName}</span>, taken{' '}
+        {new Date(backup.createdAt).toLocaleString()}. Anything entered since then is lost. A
+        safety backup of the current state is taken first, so this can be undone.
+      </p>
+      {run.data ? (
+        <div className="mt-4">
+          <Alert tone="success" title="Restored">
+            Safety backup of the previous state: {run.data.safetyBackup}
+          </Alert>
         </div>
-      </div>
-    </div>
+      ) : (
+        <div className="mt-4">
+          <TextField
+            label="Type RESTORE to confirm"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            autoComplete="off"
+          />
+        </div>
+      )}
+      {errText(run.error) ? (
+        <div className="mt-3">
+          <Alert tone="danger">{errText(run.error)}</Alert>
+        </div>
+      ) : null}
+    </Dialog>
   );
 }
