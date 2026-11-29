@@ -4,29 +4,32 @@
  * Design tokens.
  *
  * Two surfaces, deliberately distinct (docs/01 §4): the management shell
- * (admin/staff/student dashboards) and the exam runner. The runner is NOT a
- * themed dashboard — it uses its own scale, its own palette, and larger hit
- * targets, because a student under time pressure reads differently from an
- * administrator browsing a table.
+ * (admin/staff/student dashboards and the login portals) and the exam runner.
+ * The runner is NOT a themed dashboard — it uses its own scale, its own
+ * palette, and larger hit targets, because a student under time pressure
+ * reads differently from an administrator browsing a table.
  *
- * Light-only for now: lab monitors are used in bright rooms, and a dark exam
- * paper is harder to read on cheap panels. Revisit only with real hardware.
+ * The management shell has a light and a dark theme (lib/theme.ts sets
+ * `data-theme` on <html>). The runner is light-only: lab monitors are used in
+ * bright rooms, and a dark exam paper is harder to read on cheap panels.
+ * `.exam-surface` re-declares the light values so dark never leaks into it.
  */
 @theme {
-  /* ── Management shell ─────────────────────────────────────────────── */
+  /* ── Management shell (light) ─────────────────────────────────────── */
   --color-surface: #ffffff;
-  --color-surface-muted: #f6f7f9;
-  --color-surface-sunken: #eceef1;
-  --color-border: #d8dce2;
-  --color-border-strong: #b6bcc6;
+  --color-surface-muted: #f8fafc;
+  --color-surface-sunken: #f1f5f9;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
 
-  --color-ink: #11161d;
-  --color-ink-muted: #5a6472;
-  --color-ink-subtle: #8a93a0;
+  --color-ink: #0f172a;
+  --color-ink-muted: #475569;
+  --color-ink-subtle: #94a3b8;
 
-  --color-brand: #1d4ed8;
-  --color-brand-hover: #1a43bb;
-  --color-brand-subtle: #eef3ff;
+  --color-brand: #4f46e5;
+  --color-brand-hover: #4338ca;
+  --color-brand-subtle: #eef2ff;
+  --color-brand-2: #7c3aed;
 
   /* Status — also drives exam/session state badges */
   --color-success: #15803d;
@@ -37,12 +40,13 @@
   --color-danger-subtle: #fdecec;
   --color-info: #0369a1;
   --color-info-subtle: #e6f3fa;
+  --color-live: #22c55e;
 
   /* ── Exam runner ──────────────────────────────────────────────────── */
   --color-exam-bg: #f4f5f7;
   --color-exam-paper: #ffffff;
   --color-exam-ink: #15191f;
-  --color-exam-header: #1b2a4a;
+  --color-exam-header: #1e1b4b;
   --color-exam-header-ink: #ffffff;
 
   /* The five question-palette states (docs/03, RESPONSE_STATES).
@@ -59,15 +63,51 @@
   --color-timer-critical: #ff6b6b;
 
   /* ── Type ─────────────────────────────────────────────────────────── */
-  --font-sans: 'Inter var', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter Variable', 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
   /* Exam body copy is a step larger than dashboard copy, on purpose. */
   --text-exam-question: 1.0625rem;
   --text-exam-option: 1rem;
 
-  --radius-card: 0.625rem;
-  --radius-control: 0.375rem;
+  --radius-card: 0.875rem;
+  --radius-control: 0.5rem;
+
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 16px rgb(15 23 42 / 0.04);
+  --shadow-pop: 0 10px 40px rgb(15 23 42 / 0.16), 0 2px 6px rgb(15 23 42 / 0.08);
+}
+
+/* ── Management shell (dark) ──────────────────────────────────────────── */
+:root[data-theme='dark'] {
+  --color-surface: #0f172a;
+  --color-surface-muted: #020617;
+  --color-surface-sunken: #1e293b;
+  --color-border: #1e293b;
+  --color-border-strong: #334155;
+
+  --color-ink: #f1f5f9;
+  --color-ink-muted: #cbd5e1;
+  --color-ink-subtle: #64748b;
+
+  --color-brand: #6366f1;
+  --color-brand-hover: #818cf8;
+  --color-brand-subtle: #1e1b4b;
+  --color-brand-2: #8b5cf6;
+
+  --color-success: #4ade80;
+  --color-success-subtle: rgb(34 197 94 / 0.15);
+  --color-warning: #fbbf24;
+  --color-warning-subtle: rgb(245 158 11 / 0.15);
+  --color-danger: #f87171;
+  --color-danger-subtle: rgb(239 68 68 / 0.15);
+  --color-info: #38bdf8;
+  --color-info-subtle: rgb(14 165 233 / 0.15);
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px rgb(0 0 0 / 0.25);
+  --shadow-pop: 0 10px 40px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.3);
+
+  color-scheme: dark;
 }
 
 @layer base {
@@ -84,6 +124,12 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
   /* Visible focus everywhere — a student navigating by keyboard mid-exam must
      always be able to see where they are. */
   :focus-visible {
@@ -93,8 +139,42 @@
 }
 
 @layer components {
-  /* Applied to the exam runner's root only. */
+  .bg-brand-gradient {
+    background-image: linear-gradient(135deg, var(--color-brand), var(--color-brand-2));
+  }
+
+  .text-brand-gradient {
+    background-image: linear-gradient(135deg, var(--color-brand), var(--color-brand-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Anything happening right now: live exam, live session. */
+  .live-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: var(--color-live);
+    animation: live-pulse 1.8s ease-out infinite;
+  }
+
+  /* Applied to the exam runner's root only. Re-declares the light values so
+     a dark dashboard preference never reaches the exam paper. */
   .exam-surface {
+    --color-surface: #ffffff;
+    --color-surface-muted: #f8fafc;
+    --color-surface-sunken: #f1f5f9;
+    --color-border: #e2e8f0;
+    --color-border-strong: #cbd5e1;
+    --color-ink: #0f172a;
+    --color-ink-muted: #475569;
+    --color-ink-subtle: #94a3b8;
+    --color-brand: #4f46e5;
+    --color-brand-hover: #4338ca;
+    --color-brand-subtle: #eef2ff;
+    color-scheme: light;
     background: var(--color-exam-bg);
     color: var(--color-exam-ink);
   }
@@ -106,6 +186,18 @@
   .exam-surface *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(34 197 94 / 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgb(34 197 94 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(34 197 94 / 0);
   }
 }
 
