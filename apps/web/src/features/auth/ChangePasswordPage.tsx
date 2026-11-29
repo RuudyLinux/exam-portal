@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { ROLE_HOME_ROUTE, changePasswordSchema } from '@exam/shared';
+import { KeyRound } from 'lucide-react';
 import { Alert, Button, TextField } from '../../components/ui';
+import { LogoMark } from '../../layouts/Sidebar';
+import { rememberedPortalLogin } from './portals';
 import { ApiError } from '../../lib/api';
 import { useChangePassword, useSession } from './useAuth';
 
@@ -16,7 +19,9 @@ export function ChangePasswordPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   if (isLoading) return null;
-  if (!user) return <Navigate to="/student/login" replace />;
+  // No session means no role to read; go back to the portal this browser
+  // last signed in through, never a fixed one.
+  if (!user) return <Navigate to={rememberedPortalLogin()} replace />;
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -50,10 +55,14 @@ export function ChangePasswordPage() {
     error instanceof ApiError ? error.message : error ? 'Something went wrong.' : null;
 
   return (
-    <main className="flex min-h-full items-center justify-center px-4 py-12">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 text-center">
-          <h1 className="text-ink text-xl font-semibold">Choose a new password</h1>
+    <main className="bg-surface-muted flex min-h-full items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <LogoMark className="mb-5 h-11 w-11" />
+          <span className="bg-brand-subtle text-brand mb-3 inline-flex h-10 w-10 items-center justify-center rounded-full">
+            <KeyRound className="h-5 w-5" />
+          </span>
+          <h1 className="text-ink text-2xl font-extrabold tracking-tight">Choose a new password</h1>
           <p className="text-ink-muted mt-1 text-sm">
             {user.mustChangePassword
               ? 'Your account uses a temporary password. Change it to continue.'
@@ -63,7 +72,7 @@ export function ChangePasswordPage() {
 
         <form
           onSubmit={onSubmit}
-          className="rounded-card border-border bg-surface flex flex-col gap-4 border p-6"
+          className="rounded-card border-border bg-surface shadow-card flex flex-col gap-4 border p-6 sm:p-8"
         >
           {message ? <Alert tone="danger">{message}</Alert> : null}
 
@@ -98,7 +107,7 @@ export function ChangePasswordPage() {
             onChange={(e) => setConfirmPassword(e.target.value)}
           />
 
-          <Button type="submit" size="lg" loading={change.isPending}>
+          <Button type="submit" size="lg" variant="gradient" loading={change.isPending}>
             Change password
           </Button>
         </form>

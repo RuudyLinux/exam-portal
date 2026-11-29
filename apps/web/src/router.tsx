@@ -5,7 +5,6 @@ import { PlaceholderPage } from './components/PlaceholderPage';
 import { RequireAuth } from './components/RequireAuth';
 import { AppShell } from './layouts/AppShell';
 import { ADMIN_NAV, STAFF_NAV, STUDENT_NAV } from './layouts/nav';
-import { AdminLoginPage, StaffLoginPage, StudentLoginPage } from './features/auth/LoginPage';
 import { ChangePasswordPage } from './features/auth/ChangePasswordPage';
 import { AdminDashboard } from './features/admin/dashboard/AdminDashboard';
 import { StudentsPage } from './features/admin/students/StudentsPage';
@@ -47,14 +46,25 @@ import {
  */
 const ExamRunner = lazy(() => import('./features/exam-runner/ExamRunner'));
 
+// Each portal's login is its own chunk: the student entrance never downloads
+// the staff or administration sign-in screens.
+const StudentLoginPage = lazy(() => import('./features/auth/StudentLoginPage'));
+const StaffLoginPage = lazy(() => import('./features/auth/StaffLoginPage'));
+const AdminLoginPage = lazy(() => import('./features/auth/AdminLoginPage'));
+
+/** Neutral while a login chunk loads — no portal name or link. */
+const portal = (page: JSX.Element) => (
+  <Suspense fallback={<div className="bg-surface min-h-full" />}>{page}</Suspense>
+);
+
 const soon = (title: string, phase: string) => <PlaceholderPage title={title} phase={phase} />;
 
 const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/student/login" replace /> },
 
-  { path: '/admin/login', element: <AdminLoginPage /> },
-  { path: '/staff/login', element: <StaffLoginPage /> },
-  { path: '/student/login', element: <StudentLoginPage /> },
+  { path: '/admin/login', element: portal(<AdminLoginPage />) },
+  { path: '/staff/login', element: portal(<StaffLoginPage />) },
+  { path: '/student/login', element: portal(<StudentLoginPage />) },
   { path: '/change-password', element: <ChangePasswordPage /> },
   // Public: opened inside Safe Exam Browser on a lab machine to confirm it satisfies an exam.
   { path: '/seb-check/:examId', element: <SebCheckPage /> },

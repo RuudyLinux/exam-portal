@@ -1,13 +1,8 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import type { UserRole } from '@exam/shared';
+import { portalLoginRoute } from '../features/auth/portals';
 import { useSession } from '../features/auth/useAuth';
-
-const LOGIN_ROUTE: Record<UserRole, string> = {
-  ADMIN: '/admin/login',
-  STAFF: '/staff/login',
-  STUDENT: '/student/login',
-};
 
 /**
  * Route-level gate.
@@ -25,7 +20,7 @@ export function RequireAuth({ role, children }: { role: UserRole; children: Reac
   }
 
   if (!user) {
-    return <Navigate to={LOGIN_ROUTE[role]} state={{ from: location.pathname }} replace />;
+    return <Navigate to={portalLoginRoute(role)} state={{ from: location.pathname }} replace />;
   }
 
   if (user.mustChangePassword) {
@@ -35,7 +30,7 @@ export function RequireAuth({ role, children }: { role: UserRole; children: Reac
   if (user.role !== role) {
     // Signed in, wrong portal. Send them to their own rather than to a login
     // screen they are already past.
-    return <Navigate to={LOGIN_ROUTE[user.role]} replace />;
+    return <Navigate to={portalLoginRoute(user.role)} replace />;
   }
 
   return <>{children}</>;

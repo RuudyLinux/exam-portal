@@ -18,3 +18,31 @@ export type PortalLoginRoute = (typeof LOGIN_ROUTE)[UserRole];
 export function portalLoginRoute(role: UserRole): PortalLoginRoute {
   return LOGIN_ROUTE[role];
 }
+
+const REMEMBER_KEY = 'exam-portal';
+
+function isRole(value: unknown): value is UserRole {
+  return value === 'ADMIN' || value === 'STAFF' || value === 'STUDENT';
+}
+
+/** Called by each login page, so a later signed-out redirect returns to the same portal. */
+export function rememberPortal(role: UserRole): void {
+  try {
+    sessionStorage.setItem(REMEMBER_KEY, role);
+  } catch {
+    // Falls back to the student portal, the site's default entry point.
+  }
+}
+
+/**
+ * The login to send a user to when no session tells us their role (e.g. a
+ * session that expired on a role-neutral page like change-password).
+ */
+export function rememberedPortalLogin(): PortalLoginRoute {
+  try {
+    const role = sessionStorage.getItem(REMEMBER_KEY);
+    return isRole(role) ? LOGIN_ROUTE[role] : LOGIN_ROUTE.STUDENT;
+  } catch {
+    return LOGIN_ROUTE.STUDENT;
+  }
+}
