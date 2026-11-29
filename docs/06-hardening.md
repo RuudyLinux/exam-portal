@@ -94,6 +94,34 @@ overflow on Windows loopback). Real clients do not do this, and a proxy normally
 `nginx.conf` now keeps up to 64 idle upstream connections to the API (`keepalive 64`), so a lab pressing Start
 together does not open a fresh API socket per request.
 
+### Re-run 2026-11-30: 100 to 1,200 students
+
+Same test, same laptop, against a fresh separate test database (PostgreSQL 18, non-superuser app role). Zero
+failed requests and every score correct in every run. p95 per route, in ms:
+
+| Students | In flight | Total time | start | paper | save | heartbeat | submit |
+| -------- | --------- | ---------- | ----- | ----- | ---- | --------- | ------ |
+| 100      | 100       | 3.0 s      | 1056  | 519   | 427  | 331       | 389    |
+| 300      | 100       | 8.0 s      | 739   | 436   | 353  | 340       | 389    |
+| 600      | 100       | 15.4 s     | 662   | 374   | 346  | 310       | 385    |
+| 1,200    | 100       | 30.3 s     | 583   | 291   | 357  | 273       | 384    |
+| 600      | 200       | 15.8 s     | 1372  | 900   | 716  | 721       | 790    |
+
+What it means:
+
+- Total time grows in proportion to students while latency stays flat: the server sustains roughly 380
+  requests per second on this laptop, with the clients, API and database all sharing it.
+- Doubling requests in flight (last row) did not finish sooner; it doubled latency. That is saturation:
+  extra requests queue. Saves still stayed under 1 s at p95.
+- A sitting student sends a heartbeat every 10 s plus batched saves, very roughly 0.2 to 0.3 requests per
+  second. At 380 requests per second that is on the order of 1,000+ students answering at once, on a laptop.
+  This is an estimate, not a measurement of lab hardware.
+- The real risk is the start burst, when everyone presses Start in the same few seconds (start is the
+  slowest route). Staggering entry by lab, or the k6 run's random 0 to 20 s spread, keeps it well inside
+  the limits above.
+- Lab size is not fixed, so before the largest sitting run the k6 script on the real server at that size
+  (section 5).
+
 ## 4. Power loss and restore drill
 
 **Application level (automated):** the process is stopped mid-exam and a new one started on the same database.
