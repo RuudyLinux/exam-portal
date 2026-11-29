@@ -14,6 +14,8 @@ import {
   type CancelExamInput,
   type CreateExamInput,
   type ListExamsInput,
+  type RejectExamInput,
+  type ReturnExamInput,
   type RuleCheck,
   type UpdateExamInput,
 } from '@exam/shared';
@@ -23,6 +25,7 @@ import { AppException } from '../../common/errors/app-exception';
 import { paginate, skipTake } from '../../common/pagination';
 import { ScopeService } from '../rbac/scope.service';
 import { PapersService } from './papers.service';
+import { buildSnapshot, diffSnapshot, type ExamSnapshot } from './exam-snapshot';
 
 type Db = Prisma.TransactionClient | PrismaClient;
 
@@ -51,6 +54,15 @@ const LIST_SELECT = {
   createdAt: true,
   createdBy: { select: { id: true, fullName: true } },
   _count: { select: { eligibleStudents: true } },
+  submissions: {
+    where: { outcome: 'PENDING' },
+    take: 1,
+    select: {
+      version: true,
+      submittedAt: true,
+      submittedBy: { select: { id: true, fullName: true } },
+    },
+  },
 } satisfies Prisma.ExamSelect;
 
 /** The only fields an Admin may still change on a closed exam. */
@@ -252,7 +264,11 @@ export class ExamsService {
       }),
       this.prisma.exam.count({ where }),
     ]);
-    return paginate(data, total, query);
+    return paginate(
+      data.map(({ submissions, ...row }) => ({ ...row, pendingSubmission: submissions[0] ?? null })),
+      total,
+      query,
+    );
   }
 
   async findOne(id: bigint) {
@@ -301,6 +317,7 @@ export class ExamsService {
 
   async update(user: AuthenticatedUser, id: bigint, input: UpdateExamInput) {
     const exam = await this.findOne(id);
+    this.assertNotSubmitted(exam.status);
     this.assertSebAllowed(user, input.requireSeb);
 
     if (exam.status === 'CANCELLED') {
@@ -364,6 +381,7 @@ export class ExamsService {
 
   async replaceBlueprint(user: AuthenticatedUser, id: bigint, rules: BlueprintRuleInput[]) {
     const exam = await this.findOne(id);
+    this.assertNotSubmitted(exam.status);
     this.assertDraft(exam.status);
     await this.assertSubjectsAllowed(user, [...new Set(rules.map((r) => r.subjectId))]);
     await this.assertRulesValid(this.prisma, rules);
@@ -388,11 +406,39 @@ export class ExamsService {
 
   async remove(id: bigint): Promise<void> {
     const exam = await this.findOne(id);
+    this.assertNotSubmitted(exam.status);
     this.assertDraft(
       exam.status,
       'Only a draft exam can be deleted. Cancel a published one instead.',
     );
+    // Submission history is kept for good, so an exam that was ever submitted
+    // stays too; cancel it instead.
+    if ((await this.prisma.examSubmission.count({ where: { examId: id } })) > 0) {
+      throw new AppException(
+        ERROR_CODES.EXAM_LOCKED,
+        'This draft has submission history and cannot be deleted. Cancel it instead.',
+        HttpStatus.CONFLICT,
+      );
+    }
     await this.prisma.exam.delete({ where: { id } });
+  }
+
+  /** A submitted (or rejected) exam changes only by being returned first. */
+  private assertNotSubmitted(status: string): void {
+    if (status === 'READY_FOR_PUBLICATION') {
+      throw new AppException(
+        ERROR_CODES.EXAM_LOCKED,
+        'This exam is awaiting publication review and is locked. An Admin must return it before it can change.',
+        HttpStatus.CONFLICT,
+      );
+    }
+    if (status === 'REJECTED') {
+      throw new AppException(
+        ERROR_CODES.EXAM_LOCKED,
+        'This exam was rejected and can no longer be changed.',
+        HttpStatus.CONFLICT,
+      );
+    }
   }
 
   private assertDraft(
@@ -434,6 +480,7 @@ export class ExamsService {
 
   async replaceAssignments(user: AuthenticatedUser, id: bigint, input: AssignmentsInput) {
     const exam = await this.findOne(id);
+    this.assertNotSubmitted(exam.status);
     if (exam.status === 'CLOSED' || exam.status === 'CANCELLED' || exam.status === 'LIVE') {
       throw new AppException(
         ERROR_CODES.EXAM_LOCKED,
@@ -586,16 +633,17 @@ export class ExamsService {
     };
   }
 
-  async publish(user: AuthenticatedUser, id: bigint) {
-    const exam = await this.findOne(id);
-    if (exam.status !== 'DRAFT') {
-      throw new AppException(
-        ERROR_CODES.EXAM_NOT_PUBLISHABLE,
-        'Only a draft exam can be published.',
-        HttpStatus.CONFLICT,
-      );
-    }
+  // ── publication handoff ──────────────────────────────────────────────────
+  //
+  // DRAFT → (submit) → READY_FOR_PUBLICATION → (Admin) PUBLISHED | DRAFT | REJECTED.
+  // Every submitted version is kept in exam_submissions with a canonical snapshot
+  // and fingerprint; Admin publishes only while the exam still matches it.
 
+  /** Why this exam cannot be published right now (empty = publishable). */
+  private async publishProblems(
+    db: Db,
+    exam: Awaited<ReturnType<ExamsService['findOne']>>,
+  ): Promise<{ problems: string[]; rules: RuleCheck[]; eligible: bigint[] }> {
     const problems: string[] = [];
     if (exam.windowEnd.getTime() <= Date.now()) problems.push('The exam window has already ended.');
     if (Number(exam.passMarks) > Number(exam.totalMarks)) {
@@ -604,7 +652,7 @@ export class ExamsService {
     if (exam.blueprintRules.length === 0) problems.push('The exam has no blueprint rules.');
 
     const check = await this.checkBlueprint(
-      this.prisma,
+      db,
       exam.blueprintRules.map((r) => ({
         subjectId: r.subjectId,
         chapterId: r.chapterId,
@@ -617,49 +665,261 @@ export class ExamsService {
     );
     for (const r of check.rules) if (r.message) problems.push(r.message);
 
-    const eligible = await this.resolveEligible(this.prisma, exam.assignments);
+    const eligible = await this.resolveEligible(db, exam.assignments);
     if (eligible.length === 0) {
       problems.push('No eligible students: assign the exam to students or batches first.');
     }
+    return { problems, rules: check.rules, eligible };
+  }
 
-    if (problems.length > 0) {
-      throw new AppException(
-        ERROR_CODES.EXAM_NOT_PUBLISHABLE,
-        problems.length === 1
-          ? problems[0]!
-          : `This exam cannot be published: ${problems.length} problems.`,
-        HttpStatus.BAD_REQUEST,
-        { problems, rules: check.rules },
-      );
-    }
+  private notPublishable(problems: string[], rules: RuleCheck[], verb: string): AppException {
+    return new AppException(
+      ERROR_CODES.EXAM_NOT_PUBLISHABLE,
+      problems.length === 1 ? problems[0]! : `This exam cannot be ${verb}: ${problems.length} problems.`,
+      HttpStatus.BAD_REQUEST,
+      { problems, rules },
+    );
+  }
 
-    // Roster and status change together, or not at all.
-    return this.prisma.$transaction(async (tx) => {
-      await tx.examEligibleStudent.deleteMany({ where: { examId: id } });
-      await tx.examEligibleStudent.createMany({
-        data: eligible.map((studentId) => ({ examId: id, studentId })),
-      });
-      return tx.exam.update({
-        where: { id },
-        data: { status: 'PUBLISHED', publishedById: BigInt(user.id), publishedAt: new Date() },
-        include: DETAIL_INCLUDE,
-      });
+  private snapshotOf(exam: Awaited<ReturnType<ExamsService['findOne']>>, eligible: bigint[]) {
+    return buildSnapshot({
+      exam,
+      rules: exam.blueprintRules,
+      targets: exam.assignments,
+      eligible,
     });
   }
 
-  async cancel(id: bigint, input: CancelExamInput) {
+  /** Moves the exam from `from` to `to` only if nobody else got there first. */
+  private async flip(
+    tx: Prisma.TransactionClient,
+    id: bigint,
+    from: 'DRAFT' | 'READY_FOR_PUBLICATION',
+    data: Prisma.ExamUncheckedUpdateManyInput,
+  ): Promise<void> {
+    const { count } = await tx.exam.updateMany({ where: { id, status: from }, data });
+    if (count !== 1) {
+      throw new AppException(
+        ERROR_CODES.CONFLICT,
+        'This exam changed while you were acting on it. Reload and try again.',
+        HttpStatus.CONFLICT,
+      );
+    }
+  }
+
+  private async nextVersion(tx: Prisma.TransactionClient, examId: bigint): Promise<number> {
+    const last = await tx.examSubmission.aggregate({ where: { examId }, _max: { version: true } });
+    return (last._max.version ?? 0) + 1;
+  }
+
+  private assertStatus(status: string, wanted: string, message: string): void {
+    if (status !== wanted) {
+      throw new AppException(ERROR_CODES.EXAM_LOCKED, message, HttpStatus.CONFLICT);
+    }
+  }
+
+  /** Staff (or Admin) hand a finished, scheduled draft to Admin for publication. */
+  async submit(user: AuthenticatedUser, id: bigint) {
     const exam = await this.findOne(id);
-    if (exam.status === 'CLOSED' || exam.status === 'CANCELLED') {
+    this.assertStatus(exam.status, 'DRAFT', 'Only a draft exam can be submitted for publication.');
+
+    const { problems, rules, eligible } = await this.publishProblems(this.prisma, exam);
+    if (problems.length > 0) throw this.notPublishable(problems, rules, 'submitted');
+
+    const { snapshot, fingerprint } = this.snapshotOf(exam, eligible);
+    await this.prisma.$transaction(async (tx) => {
+      await this.flip(tx, id, 'DRAFT', { status: 'READY_FOR_PUBLICATION' });
+      await tx.examSubmission.create({
+        data: {
+          examId: id,
+          version: await this.nextVersion(tx, id),
+          submittedById: BigInt(user.id),
+          snapshot: snapshot as unknown as Prisma.InputJsonValue,
+          fingerprint,
+        },
+      });
+    });
+    return this.findOne(id);
+  }
+
+  /**
+   * Admin publishes. From READY_FOR_PUBLICATION, only the exact submitted version:
+   * if anything (content, marking, schedule, blueprint, assignments or the
+   * resolved roster) differs, the submission is invalidated and the exam goes back
+   * to DRAFT for resubmission. From DRAFT, the Admin's own one-step publish is
+   * recorded as a submission too, so history is complete.
+   */
+  async publish(user: AuthenticatedUser, id: bigint) {
+    const exam = await this.findOne(id);
+    if (exam.status !== 'DRAFT' && exam.status !== 'READY_FOR_PUBLICATION') {
+      throw new AppException(
+        ERROR_CODES.EXAM_NOT_PUBLISHABLE,
+        'Only a draft or a submitted exam can be published.',
+        HttpStatus.CONFLICT,
+      );
+    }
+
+    const { problems, rules, eligible } = await this.publishProblems(this.prisma, exam);
+    const current = this.snapshotOf(exam, eligible);
+    const adminId = BigInt(user.id);
+
+    if (exam.status === 'READY_FOR_PUBLICATION') {
+      const pending = await this.prisma.examSubmission.findFirst({
+        where: { examId: id, outcome: 'PENDING' },
+      });
+      if (!pending) {
+        throw new AppException(
+          ERROR_CODES.CONFLICT,
+          'This exam has no pending submission. Reload and try again.',
+          HttpStatus.CONFLICT,
+        );
+      }
+      if (pending.fingerprint !== current.fingerprint) {
+        const changed = diffSnapshot(pending.snapshot as unknown as ExamSnapshot, current.snapshot);
+        // Recorded before refusing, so the invalidation survives the error.
+        await this.prisma.$transaction(async (tx) => {
+          await this.flip(tx, id, 'READY_FOR_PUBLICATION', { status: 'DRAFT' });
+          await tx.examSubmission.update({
+            where: { id: pending.id },
+            data: {
+              outcome: 'INVALIDATED',
+              decidedById: adminId,
+              decidedAt: new Date(),
+              decisionNote: `Changed after submission: ${changed.join(', ')}. Resubmit to publish.`,
+            },
+          });
+        });
+        throw new AppException(
+          ERROR_CODES.SUBMISSION_STALE,
+          `This exam changed after it was submitted (${changed.join(', ')}). It has gone back to draft and must be resubmitted.`,
+          HttpStatus.CONFLICT,
+          { changed },
+        );
+      }
+    }
+
+    if (problems.length > 0) throw this.notPublishable(problems, rules, 'published');
+
+    // Roster, status and the submission's decision change together, or not at all.
+    // The status flip is conditional, so a second concurrent publish fails here
+    // instead of writing a second roster.
+    return this.prisma.$transaction(async (tx) => {
+      await this.flip(tx, id, exam.status as 'DRAFT' | 'READY_FOR_PUBLICATION', {
+        status: 'PUBLISHED',
+        publishedById: adminId,
+        publishedAt: new Date(),
+      });
+      const decided = { outcome: 'PUBLISHED' as const, decidedById: adminId, decidedAt: new Date() };
+      if (exam.status === 'READY_FOR_PUBLICATION') {
+        await tx.examSubmission.updateMany({ where: { examId: id, outcome: 'PENDING' }, data: decided });
+      } else {
+        await tx.examSubmission.create({
+          data: {
+            examId: id,
+            version: await this.nextVersion(tx, id),
+            submittedById: adminId,
+            snapshot: current.snapshot as unknown as Prisma.InputJsonValue,
+            fingerprint: current.fingerprint,
+            ...decided,
+          },
+        });
+      }
+      // The submitted roster: identical to `eligible`, proven by the fingerprint.
+      const roster = current.snapshot.roster.map((s) => BigInt(s));
+      await tx.examEligibleStudent.deleteMany({ where: { examId: id } });
+      await tx.examEligibleStudent.createMany({
+        data: roster.map((studentId) => ({ examId: id, studentId })),
+      });
+      return tx.exam.findUniqueOrThrow({ where: { id }, include: DETAIL_INCLUDE });
+    });
+  }
+
+  private async decide(
+    user: AuthenticatedUser,
+    id: bigint,
+    outcome: 'RETURNED' | 'REJECTED',
+    note: string,
+  ) {
+    const exam = await this.findOne(id);
+    this.assertStatus(
+      exam.status,
+      'READY_FOR_PUBLICATION',
+      'Only an exam awaiting publication review can be returned or rejected.',
+    );
+    await this.prisma.$transaction(async (tx) => {
+      await this.flip(tx, id, 'READY_FOR_PUBLICATION', {
+        status: outcome === 'RETURNED' ? 'DRAFT' : 'REJECTED',
+      });
+      const { count } = await tx.examSubmission.updateMany({
+        where: { examId: id, outcome: 'PENDING' },
+        data: { outcome, decidedById: BigInt(user.id), decidedAt: new Date(), decisionNote: note },
+      });
+      if (count !== 1) {
+        throw new AppException(
+          ERROR_CODES.CONFLICT,
+          'This exam has no pending submission. Reload and try again.',
+          HttpStatus.CONFLICT,
+        );
+      }
+    });
+    return this.findOne(id);
+  }
+
+  /** Back to the author as an editable draft, with what to change. */
+  returnForChanges(user: AuthenticatedUser, id: bigint, input: ReturnExamInput) {
+    return this.decide(user, id, 'RETURNED', input.feedback);
+  }
+
+  /** Final: the exam will not be published. */
+  reject(user: AuthenticatedUser, id: bigint, input: RejectExamInput) {
+    return this.decide(user, id, 'REJECTED', input.reason);
+  }
+
+  /** Every submitted version of an exam, newest first. */
+  async submissions(id: bigint) {
+    await this.findOne(id);
+    return this.prisma.examSubmission.findMany({
+      where: { examId: id },
+      orderBy: { version: 'desc' },
+      select: {
+        id: true,
+        version: true,
+        submittedAt: true,
+        outcome: true,
+        decidedAt: true,
+        decisionNote: true,
+        fingerprint: true,
+        submittedBy: { select: { id: true, fullName: true, role: true } },
+        decidedBy: { select: { id: true, fullName: true } },
+      },
+    });
+  }
+
+  async cancel(user: AuthenticatedUser, id: bigint, input: CancelExamInput) {
+    const exam = await this.findOne(id);
+    if (exam.status === 'CLOSED' || exam.status === 'CANCELLED' || exam.status === 'REJECTED') {
       throw new AppException(
         ERROR_CODES.EXAM_LOCKED,
         `This exam is already ${exam.status.toLowerCase()}.`,
         HttpStatus.CONFLICT,
       );
     }
-    return this.prisma.exam.update({
-      where: { id },
-      data: { status: 'CANCELLED', cancelReason: input.reason, cancelledAt: new Date() },
-      include: DETAIL_INCLUDE,
+    return this.prisma.$transaction(async (tx) => {
+      // A version awaiting review can never be published now.
+      await tx.examSubmission.updateMany({
+        where: { examId: id, outcome: 'PENDING' },
+        data: {
+          outcome: 'INVALIDATED',
+          decidedById: BigInt(user.id),
+          decidedAt: new Date(),
+          decisionNote: `Exam cancelled: ${input.reason}`,
+        },
+      });
+      return tx.exam.update({
+        where: { id },
+        data: { status: 'CANCELLED', cancelReason: input.reason, cancelledAt: new Date() },
+        include: DETAIL_INCLUDE,
+      });
     });
   }
 }

@@ -139,7 +139,12 @@ const ROUTES: Route[] = [
   { method: 'PUT', path: `/exams/${NOPE}/assignments`, adminOnly: false, perm: 'exam.assign' },
   { method: 'GET', path: `/exams/${NOPE}/eligible-students`, adminOnly: false, perm: 'exam.view' },
   { method: 'POST', path: `/exams/${NOPE}/preview`, adminOnly: false, perm: 'exam.view' },
-  { method: 'POST', path: `/exams/${NOPE}/publish`, adminOnly: false, perm: 'exam.publish' },
+  { method: 'POST', path: `/exams/${NOPE}/submit`, adminOnly: false, perm: 'exam.edit' },
+  { method: 'GET', path: `/exams/${NOPE}/submissions`, adminOnly: false, perm: 'exam.view' },
+  // Publication authority is admin-only (exam publication handoff).
+  { method: 'POST', path: `/exams/${NOPE}/publish`, adminOnly: true },
+  { method: 'POST', path: `/exams/${NOPE}/return`, adminOnly: true },
+  { method: 'POST', path: `/exams/${NOPE}/reject`, adminOnly: true },
   { method: 'POST', path: `/exams/${NOPE}/cancel`, adminOnly: true },
   // results
   { method: 'GET', path: `/results/exams/${NOPE}`, adminOnly: false, perm: 'result.view' },

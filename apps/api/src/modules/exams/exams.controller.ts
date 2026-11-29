@@ -18,6 +18,8 @@ import {
   cancelExamSchema,
   createExamSchema,
   listExamsSchema,
+  rejectExamSchema,
+  returnExamSchema,
   updateExamSchema,
   type AssignmentsInput,
   type AuthenticatedUser,
@@ -25,6 +27,8 @@ import {
   type CancelExamInput,
   type CreateExamInput,
   type ListExamsInput,
+  type RejectExamInput,
+  type ReturnExamInput,
   type UpdateExamInput,
 } from '@exam/shared';
 
@@ -165,7 +169,27 @@ export class ExamsController {
     return this.exams.preview(parseId(id));
   }
 
+  /** Staff (or Admin) hand a scheduled draft to Admin for publication. */
+  @Post(':id/submit')
+  @RequirePermission('exam.edit')
+  @Scope('exam')
+  @Audit('exam.submit', 'exam')
+  @HttpCode(HttpStatus.OK)
+  submit(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.exams.submit(user, parseId(id));
+  }
+
+  @Get(':id/submissions')
+  @RequirePermission('exam.view')
+  @Scope('exam')
+  submissions(@Param('id') id: string) {
+    return this.exams.submissions(parseId(id));
+  }
+
+  // Publication authority is the Admin's alone: role check as well as the
+  // (now admin-only) permission, the same pair `cancel` uses.
   @Post(':id/publish')
+  @Roles('ADMIN')
   @RequirePermission('exam.publish')
   @Scope('exam')
   @Audit('exam.publish', 'exam')
@@ -174,15 +198,42 @@ export class ExamsController {
     return this.exams.publish(user, parseId(id));
   }
 
+  @Post(':id/return')
+  @Roles('ADMIN')
+  @RequirePermission('exam.publish')
+  @Audit('exam.return', 'exam')
+  @HttpCode(HttpStatus.OK)
+  returnForChanges(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(returnExamSchema)) body: ReturnExamInput,
+  ) {
+    return this.exams.returnForChanges(user, parseId(id), body);
+  }
+
+  @Post(':id/reject')
+  @Roles('ADMIN')
+  @RequirePermission('exam.publish')
+  @Audit('exam.reject', 'exam')
+  @HttpCode(HttpStatus.OK)
+  reject(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(rejectExamSchema)) body: RejectExamInput,
+  ) {
+    return this.exams.reject(user, parseId(id), body);
+  }
+
   @Post(':id/cancel')
   @Roles('ADMIN')
   @RequirePermission('exam.cancel')
   @Audit('exam.cancel', 'exam')
   @HttpCode(HttpStatus.OK)
   cancel(
+    @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(cancelExamSchema)) body: CancelExamInput,
   ) {
-    return this.exams.cancel(parseId(id), body);
+    return this.exams.cancel(user, parseId(id), body);
   }
 }

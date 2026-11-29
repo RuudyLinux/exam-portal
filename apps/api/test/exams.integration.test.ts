@@ -134,8 +134,12 @@ describe.skipIf(!enabled)('exams: blueprint, assignment, publish and papers (liv
 
   afterAll(async () => {
     const { prisma } = live;
-    await prisma.exam.deleteMany({ where: { id: { in: examIds.map(BigInt) } } }); // cascades papers
-    await prisma.question.deleteMany({ where: { id: { in: questionIds } } });
+    // Published exams keep their submission history for good, so their removal
+    // is refused like other recorded evidence; drafts are cleaned up.
+    for (const id of examIds) {
+      await prisma.exam.delete({ where: { id: BigInt(id) } }).catch(() => undefined); // cascades papers
+    }
+    await prisma.question.deleteMany({ where: { id: { in: questionIds } } }).catch(() => undefined);
     await prisma.staffSubjectAssignment.deleteMany({
       where: { staff: { userId: live.creds.staff!.id } },
     });
@@ -151,8 +155,8 @@ describe.skipIf(!enabled)('exams: blueprint, assignment, publish and papers (liv
     await prisma.student.deleteMany({ where: { id: { in: studentIds } } }).catch(() => undefined);
     await prisma.batch.deleteMany({ where: { id: batchId } }).catch(() => undefined);
     await prisma.class.deleteMany({ where: { id: classId } }).catch(() => undefined);
-    await prisma.chapter.deleteMany({ where: { subjectId: { in: [subjectId, otherSubjectId] } } });
-    await prisma.subject.deleteMany({ where: { id: { in: [subjectId, otherSubjectId] } } });
+    await prisma.chapter.deleteMany({ where: { subjectId: { in: [subjectId, otherSubjectId] } } }).catch(() => undefined);
+    await prisma.subject.deleteMany({ where: { id: { in: [subjectId, otherSubjectId] } } }).catch(() => undefined);
     await live.close();
   });
 
