@@ -106,6 +106,13 @@ export type ReturnExamInput = z.infer<typeof returnExamSchema>;
 export const rejectExamSchema = z.object({ reason: decisionNote });
 export type RejectExamInput = z.infer<typeof rejectExamSchema>;
 
+/**
+ * Publication policy. requireSecondAdmin: an exam an Admin prepared or submitted
+ * must be published by a different Admin.
+ */
+export const publicationSettingsSchema = z.object({ requireSecondAdmin: z.boolean() }).strict();
+export type PublicationSettings = z.infer<typeof publicationSettingsSchema>;
+
 export const listExamsSchema = paginationSchema.extend({
   status: z.enum(EXAM_STATUSES).optional(),
 });

@@ -12,6 +12,7 @@ import type {
   LoginInput,
   Paginated,
   PermissionDef,
+  PublicationSettings,
   UserRole,
 } from '@exam/shared';
 import { apiDownload, apiFetch } from './api';
@@ -312,6 +313,7 @@ export interface ExamRule {
 }
 
 export interface ExamDetail extends Omit<ExamListRow, 'createdBy'> {
+  createdById: string | null;
   description: string | null;
   instructions: string | null;
   maxAttempts: number;
@@ -401,6 +403,9 @@ export const exams = {
   reject: (id: string, reason: string) =>
     apiFetch<ExamDetail>(`/exams/${id}/reject`, { method: 'POST', body: { reason } }),
   submissions: (id: string) => apiFetch<ExamSubmissionRow[]>(`/exams/${id}/submissions`),
+  publicationSettings: () => apiFetch<PublicationSettings>('/system/settings/publication'),
+  setPublicationSettings: (body: PublicationSettings) =>
+    apiFetch<PublicationSettings>('/system/settings/publication', { method: 'PUT', body }),
   cancel: (id: string, reason: string) =>
     apiFetch<ExamDetail>(`/exams/${id}/cancel`, { method: 'POST', body: { reason } }),
 };

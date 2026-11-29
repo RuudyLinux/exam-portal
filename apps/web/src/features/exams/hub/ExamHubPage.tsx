@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   Activity,
+  UsersRound,
   CornerUpLeft,
   History,
   Lock,
@@ -58,6 +59,7 @@ import {
   type ExamStatusValue,
 } from '../../../lib/endpoints';
 import { hasPermission, useSession } from '../../auth/useAuth';
+import { PUBLICATION_SETTINGS_KEY } from '../PublicationPolicyCard';
 import { BlueprintBuilder, type RuleDraft } from '../BlueprintBuilder';
 import { SebPanel } from '../SebPanel';
 import { formatWindow, titleCase, useExamBase } from '../ExamsPage';
@@ -96,6 +98,13 @@ export function ExamHubPage() {
   const history = useQuery({
     queryKey: ['exam-submissions', id],
     queryFn: () => exams.submissions(id!),
+  });
+  // Only publishers need the second-admin rule, and only they may read it.
+  const policy = useQuery({
+    queryKey: PUBLICATION_SETTINGS_KEY,
+    queryFn: exams.publicationSettings,
+    enabled: user?.role === 'ADMIN' && can('exam.publish'),
+    staleTime: 30_000,
   });
 
   const refresh = () => {
@@ -163,6 +172,11 @@ export function ExamHubPage() {
   const open = e.status === 'DRAFT' || e.status === 'PUBLISHED';
   const versions = history.data ?? [];
   const latest = versions[0];
+  // Server-enforced too; here it only decides which buttons make sense.
+  const secondNeeded =
+    isAdmin &&
+    (policy.data?.requireSecondAdmin ?? false) &&
+    (e.createdById === user?.id || (ready && latest?.submittedBy?.id === user?.id));
   const stale =
     publish.error instanceof ApiError && publish.error.code === 'SUBMISSION_STALE'
       ? ((publish.error.details?.changed as string[] | undefined) ?? [])
@@ -235,7 +249,7 @@ export function ExamHubPage() {
             >
               Preview paper
             </Button>
-            {isDraft && !isAdmin && can('exam.edit') ? (
+            {isDraft && (!isAdmin || secondNeeded) && can('exam.edit') ? (
               <Button
                 variant="gradient"
                 icon={<FileCheck2 className="h-4 w-4" />}
@@ -271,7 +285,7 @@ export function ExamHubPage() {
                 </Button>
               </>
             ) : null}
-            {isAdmin && (isDraft || ready) && can('exam.publish') ? (
+            {isAdmin && (isDraft || ready) && !secondNeeded && can('exam.publish') ? (
               <Button
                 variant="gradient"
                 icon={<Send className="h-4 w-4" />}
@@ -315,6 +329,15 @@ export function ExamHubPage() {
           <Notice tone="info" icon={<Lock className="h-4 w-4" />} label="Awaiting review">
             Awaiting admin review. This exam is locked until an Admin publishes it or returns it to
             you.
+          </Notice>
+        ) : null}
+        {ready && secondNeeded ? (
+          <Notice
+            tone="info"
+            icon={<UsersRound className="h-4 w-4" />}
+            label="Second approval needed"
+          >
+            You prepared or submitted this exam, so a different administrator must publish it.
           </Notice>
         ) : null}
         {ready && isAdmin && latest ? (

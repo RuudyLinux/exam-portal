@@ -18,6 +18,8 @@ import {
 import { Archive, HeartPulse, Network } from 'lucide-react';
 import { ApiError, saveBlob } from '../../../lib/api';
 import { system, type BackupRow, type NetCheck } from '../../../lib/endpoints';
+import { hasPermission, useSession } from '../../auth/useAuth';
+import { PublicationPolicyCard } from '../../exams/PublicationPolicyCard';
 
 const errText = (e: unknown): string | null =>
   e instanceof ApiError ? e.message : e ? 'Something went wrong.' : null;
@@ -40,16 +42,19 @@ const size = (b: number | null): string =>
       : `${Math.max(1, Math.round(b / 1024))} KB`;
 
 export function SystemPage() {
+  const { user } = useSession();
+  const canPublish = user?.role === 'ADMIN' && hasPermission(user, 'exam.publish');
   return (
     <>
       <PageHeader
         title="System"
-        description="Server health, the network address students use, and backups."
+        description="Server health, the network address students use, backups and publication approval."
       />
       <div className="flex flex-col gap-5">
         <HealthCard />
         <NetworkCard />
         <BackupsCard />
+        {canPublish ? <PublicationPolicyCard /> : null}
       </div>
     </>
   );

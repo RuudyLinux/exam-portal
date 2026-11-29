@@ -25,6 +25,7 @@ import { AppException } from '../../common/errors/app-exception';
 import { paginate, skipTake } from '../../common/pagination';
 import { ScopeService } from '../rbac/scope.service';
 import { PapersService } from './papers.service';
+import { PublicationSettingsService } from './publication-settings.service';
 import { buildSnapshot, diffSnapshot, type ExamSnapshot } from './exam-snapshot';
 
 type Db = Prisma.TransactionClient | PrismaClient;
@@ -80,6 +81,7 @@ export class ExamsService {
     private readonly prisma: PrismaService,
     private readonly scope: ScopeService,
     private readonly papers: PapersService,
+    private readonly settings: PublicationSettingsService,
   ) {}
 
   // ── visibility and scope ─────────────────────────────────────────────────
@@ -723,6 +725,27 @@ export class ExamsService {
     }
   }
 
+  /**
+   * With the second-admin setting on, an Admin cannot publish an exam they
+   * prepared or submitted: a different Admin must. Checked before anything
+   * changes, so a refused attempt leaves no trace but the audit log.
+   */
+  private async assertSecondApprover(
+    adminId: bigint,
+    exam: { createdById: bigint | null },
+    submittedById: bigint | null,
+  ): Promise<void> {
+    const mine = exam.createdById === adminId || submittedById === adminId;
+    if (!mine || !(await this.settings.get()).requireSecondAdmin) return;
+    throw new AppException(
+      ERROR_CODES.SECOND_APPROVER_REQUIRED,
+      exam.createdById === adminId && submittedById === null
+        ? 'A second administrator must publish exams you prepared. Submit it for publication instead.'
+        : 'A second administrator must publish this exam, because you prepared or submitted it.',
+      HttpStatus.FORBIDDEN,
+    );
+  }
+
   /** Staff (or Admin) hand a finished, scheduled draft to Admin for publication. */
   async submit(user: AuthenticatedUser, id: bigint) {
     const exam = await this.findOne(id);
@@ -779,6 +802,7 @@ export class ExamsService {
           HttpStatus.CONFLICT,
         );
       }
+      await this.assertSecondApprover(adminId, exam, pending.submittedById);
       if (pending.fingerprint !== current.fingerprint) {
         const changed = diffSnapshot(pending.snapshot as unknown as ExamSnapshot, current.snapshot);
         // Recorded before refusing, so the invalidation survives the error.
@@ -803,6 +827,7 @@ export class ExamsService {
       }
     }
 
+    if (exam.status === 'DRAFT') await this.assertSecondApprover(adminId, exam, null);
     if (problems.length > 0) throw this.notPublishable(problems, rules, 'published');
 
     // Roster, status and the submission's decision change together, or not at all.
