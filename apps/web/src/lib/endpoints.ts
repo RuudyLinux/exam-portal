@@ -278,6 +278,8 @@ export interface ExamSubmissionRow {
   fingerprint: string;
   submittedBy: { id: string; fullName: string; role: string } | null;
   decidedBy: { id: string; fullName: string } | null;
+  /** Groups that differ from the previous version; null for the first. */
+  changedFromPrevious?: string[] | null;
 }
 
 export interface ExamListRow {
@@ -292,6 +294,13 @@ export interface ExamListRow {
   totalMarks: string;
   createdBy: { id: string; fullName: string };
   _count: { eligibleStudents: number };
+  /** The latest returned, invalidated or rejected version, for its author. */
+  latestDecision?: {
+    version: number;
+    outcome: 'RETURNED' | 'REJECTED' | 'INVALIDATED';
+    decidedAt: string | null;
+    decidedBy: { id: string; fullName: string } | null;
+  } | null;
   /** Set while the exam awaits publication review. */
   pendingSubmission?: {
     version: number;

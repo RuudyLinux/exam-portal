@@ -222,6 +222,18 @@ describe('admin on a submitted exam', () => {
     await waitFor(() => expect(reject).toHaveBeenCalledWith('5', 'Duplicates the mid-term.'));
   });
 
+  it('history says what changed from the previous version', async () => {
+    submissions.mockResolvedValue([
+      { ...version(2, 'PENDING'), changedFromPrevious: ['schedule', 'roster'] },
+      { ...version(1, 'RETURNED', 'Fix marks.'), changedFromPrevious: null },
+    ]);
+    renderHub();
+    const card = await screen.findByRole('region', { name: 'Submission history' });
+    expect(
+      await within(card).findByText('Changed from version 1: schedule, students'),
+    ).toBeInTheDocument();
+  });
+
   it('shows every submitted version in the history', async () => {
     renderHub();
     const card = await screen.findByRole('region', { name: 'Submission history' });

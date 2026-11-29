@@ -104,4 +104,33 @@ describe('queue entry points', () => {
     const item = await screen.findByRole('link', { name: /3 exams awaiting publication/ });
     expect(item).toHaveAttribute('href', '/admin/publication-queue');
   });
+
+  it('staff dashboard lists their exams that were returned or invalidated', async () => {
+    session.user = { ...admin(['exam.view', 'exam.edit']), id: '2', role: 'STAFF' };
+    const draft = (id: string, name: string, outcome: string) => ({
+      ...ready,
+      id,
+      name,
+      status: 'DRAFT',
+      windowStart: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      pendingSubmission: null,
+      latestDecision: {
+        version: 1,
+        outcome,
+        decidedAt: new Date().toISOString(),
+        decidedBy: { id: '1', fullName: 'Asha Admin' },
+      },
+    });
+    list.mockResolvedValue({
+      data: [draft('7', 'Chemistry Quiz', 'RETURNED'), draft('8', 'Biology Test', 'INVALIDATED')],
+      meta: { total: 2 },
+    });
+    wrap(<NeedsAttention base="/staff" />);
+    const returned = await screen.findByRole('link', { name: /Chemistry Quiz was returned/ });
+    expect(returned).toHaveAttribute('href', '/staff/exams/7/overview');
+    expect(screen.getByRole('link', { name: /Biology Test must be resubmitted/ })).toHaveAttribute(
+      'href',
+      '/staff/exams/8/overview',
+    );
+  });
 });

@@ -398,6 +398,46 @@ describe.skipIf(!enabled)('exam publication handoff (live API)', () => {
     });
   });
 
+  it('the exam list carries the pending submission and the latest decision', async () => {
+    const id = await staffDraft();
+    await live.api('staff', 'POST', `/exams/${id}/submit`);
+    const row = async () =>
+      (await live.api('staff', 'GET', '/exams?limit=100')).json.data.find((e: any) => e.id === id);
+    expect((await row()).pendingSubmission).toMatchObject({ version: 1 });
+    expect((await row()).latestDecision).toBeNull();
+
+    await live.api('admin', 'POST', `/exams/${id}/return`, {
+      feedback: 'Shorten the window please.',
+    });
+    const after = await row();
+    expect(after.pendingSubmission).toBeNull();
+    expect(after.latestDecision).toMatchObject({
+      version: 1,
+      outcome: 'RETURNED',
+      decidedBy: { id: String(live.creds.admin!.id) },
+    });
+  });
+
+  it('history says what changed between consecutive versions', async () => {
+    const id = await staffDraft();
+    await live.api('staff', 'POST', `/exams/${id}/submit`);
+    await live.api('admin', 'POST', `/exams/${id}/return`, {
+      feedback: 'Make it 45 minutes long.',
+    });
+    expect((await live.api('staff', 'PATCH', `/exams/${id}`, { durationMinutes: 45 })).status).toBe(
+      200,
+    );
+    await live.api('staff', 'POST', `/exams/${id}/submit`);
+
+    const h = await live.api('staff', 'GET', `/exams/${id}/submissions`);
+    expect(h.status).toBe(200);
+    expect(h.json.map((v: any) => [v.version, v.changedFromPrevious])).toEqual([
+      [2, ['schedule']],
+      [1, null],
+    ]);
+    expect(h.json[0].snapshot).toBeUndefined();
+  });
+
   it('an unpublishable draft cannot be submitted', async () => {
     const created = await live.api('staff', 'POST', '/exams', draftBody());
     const r = await live.api('staff', 'POST', `/exams/${created.json.id}/submit`);

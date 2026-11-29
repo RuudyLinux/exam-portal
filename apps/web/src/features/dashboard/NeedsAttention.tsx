@@ -1,5 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { CalendarClock, CheckCircle2, ChevronRight, FileCheck2, ShieldAlert } from 'lucide-react';
+import {
+  CalendarClock,
+  CheckCircle2,
+  ChevronRight,
+  CornerUpLeft,
+  FileCheck2,
+  ShieldAlert,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardHeader, Skeleton } from '../../components/ui';
@@ -48,6 +55,26 @@ export function NeedsAttention({ base }: { base: '/admin' | '/staff' }) {
   const items: Item[] = [];
   const now = Date.now();
   for (const e of drafts.data?.data ?? []) {
+    // Returned or invalidated work goes to its author (staff see only their own scope).
+    const mine = user?.role === 'STAFF' || e.createdBy?.id === user?.id;
+    const decision = e.latestDecision?.outcome;
+    if (mine && e.status === 'DRAFT' && (decision === 'RETURNED' || decision === 'INVALIDATED')) {
+      items.push({
+        key: `returned-${e.id}`,
+        icon: <CornerUpLeft className="h-4 w-4" />,
+        title:
+          decision === 'RETURNED'
+            ? `${e.name} was returned for changes`
+            : `${e.name} must be resubmitted`,
+        detail:
+          decision === 'RETURNED'
+            ? `By ${e.latestDecision?.decidedBy?.fullName ?? 'an administrator'} — read the feedback, then resubmit`
+            : 'It changed after it was submitted',
+        to: `${base}/exams/${e.id}/overview`,
+        tone: 'warning',
+      });
+      continue;
+    }
     const start = new Date(e.windowStart).getTime();
     if (e.status === 'DRAFT' && start - now < SOON_MS) {
       items.push({

@@ -988,6 +988,16 @@ const OUTCOME_LABEL: Record<SubmissionOutcomeValue, string> = {
   INVALIDATED: 'Invalidated',
 };
 
+/** Plain names for snapshot groups (apps/api/src/modules/exams/exam-snapshot.ts). */
+const GROUP_LABEL: Record<string, string> = {
+  content: 'content',
+  marking: 'marking',
+  schedule: 'schedule',
+  blueprint: 'question blueprint',
+  assignments: 'assignments',
+  roster: 'students',
+};
+
 const OUTCOME_TONE: Record<
   SubmissionOutcomeValue,
   'warning' | 'success' | 'info' | 'danger' | 'neutral'
@@ -1026,6 +1036,15 @@ function SubmissionHistory({ versions }: { versions: ExamSubmissionRow[] }) {
                     <p className="text-ink-subtle text-xs">
                       {OUTCOME_LABEL[v.outcome]} by {v.decidedBy?.fullName ?? 'the system'} ·{' '}
                       {new Date(v.decidedAt).toLocaleString()}
+                    </p>
+                  ) : null}
+                  {v.changedFromPrevious ? (
+                    <p className="text-ink-subtle text-xs">
+                      {v.changedFromPrevious.length === 0
+                        ? `Same as version ${v.version - 1}`
+                        : `Changed from version ${v.version - 1}: ${v.changedFromPrevious
+                            .map((g) => GROUP_LABEL[g] ?? g)
+                            .join(', ')}`}
                     </p>
                   ) : null}
                   {v.decisionNote ? <p className="text-ink mt-1">{v.decisionNote}</p> : null}

@@ -55,13 +55,17 @@ const LIST_SELECT = {
   createdAt: true,
   createdBy: { select: { id: true, fullName: true } },
   _count: { select: { eligibleStudents: true } },
+  // The latest version only: at most one is pending, and it is always the latest.
   submissions: {
-    where: { outcome: 'PENDING' },
+    orderBy: { version: 'desc' },
     take: 1,
     select: {
       version: true,
       submittedAt: true,
       submittedBy: { select: { id: true, fullName: true } },
+      outcome: true,
+      decidedAt: true,
+      decidedBy: { select: { id: true, fullName: true } },
     },
   },
 } satisfies Prisma.ExamSelect;
@@ -267,10 +271,30 @@ export class ExamsService {
       this.prisma.exam.count({ where }),
     ]);
     return paginate(
-      data.map(({ submissions, ...row }) => ({
-        ...row,
-        pendingSubmission: submissions[0] ?? null,
-      })),
+      data.map(({ submissions, ...row }) => {
+        const last = submissions[0];
+        return {
+          ...row,
+          pendingSubmission:
+            last?.outcome === 'PENDING'
+              ? {
+                  version: last.version,
+                  submittedAt: last.submittedAt,
+                  submittedBy: last.submittedBy,
+                }
+              : null,
+          // What the author needs to act on: returned, invalidated or rejected.
+          latestDecision:
+            last && last.outcome !== 'PENDING' && last.outcome !== 'PUBLISHED'
+              ? {
+                  version: last.version,
+                  outcome: last.outcome,
+                  decidedAt: last.decidedAt,
+                  decidedBy: last.decidedBy,
+                }
+              : null,
+        };
+      }),
       total,
       query,
     );
@@ -913,9 +937,10 @@ export class ExamsService {
   }
 
   /** Every submitted version of an exam, newest first. */
+  /** Newest first; each version says which groups changed since the one before. */
   async submissions(id: bigint) {
     await this.findOne(id);
-    return this.prisma.examSubmission.findMany({
+    const rows = await this.prisma.examSubmission.findMany({
       where: { examId: id },
       orderBy: { version: 'desc' },
       select: {
@@ -928,7 +953,20 @@ export class ExamsService {
         fingerprint: true,
         submittedBy: { select: { id: true, fullName: true, role: true } },
         decidedBy: { select: { id: true, fullName: true } },
+        snapshot: true,
       },
+    });
+    return rows.map(({ snapshot, ...row }, i) => {
+      const previous = rows[i + 1];
+      return {
+        ...row,
+        changedFromPrevious: previous
+          ? diffSnapshot(
+              previous.snapshot as unknown as ExamSnapshot,
+              snapshot as unknown as ExamSnapshot,
+            )
+          : null,
+      };
     });
   }
 
