@@ -15,13 +15,14 @@ import { studentAnalytics } from '../../lib/endpoints';
 import { BarChart, Meter, fmt } from '../analytics/charts';
 
 /** A student's own progress, built only from results released to them. */
-export function StudentProgressPage() {
+export function StudentProgressPage({ embedded = false }: { embedded?: boolean } = {}) {
   const q = useQuery({ queryKey: ['student-analytics'], queryFn: studentAnalytics.mine });
   const d = q.data;
 
   return (
     <>
       <PageHeader
+        level={embedded ? 2 : 1}
         title="My progress"
         description="Built from the results your examiners have released."
       />

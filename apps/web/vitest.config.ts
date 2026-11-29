@@ -15,6 +15,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
-    css: false,
+    // Only the runner-token guard (styles/palette.test.ts) reads CSS, as raw text.
+    css: { include: [/styles[\\/]index\.css/] },
   },
 });

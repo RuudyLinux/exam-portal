@@ -6,16 +6,18 @@ import { studentResults } from '../../lib/endpoints';
 import { ReviewList } from '../results/ReviewList';
 
 /** Released results only: the server lists nothing that has not been released. */
-export function StudentResultsPage() {
+export function StudentResultsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const list = useQuery({ queryKey: ['student-results'], queryFn: studentResults.list });
   const rows = list.data ?? [];
 
   return (
     <>
-      <PageHeader
-        title="My Results"
-        description="Results appear here when your examiner releases them."
-      />
+      {embedded ? null : (
+        <PageHeader
+          title="My Results"
+          description="Results appear here when your examiner releases them."
+        />
+      )}
       {list.isLoading ? (
         <EmptyState title="Loading…" />
       ) : rows.length === 0 ? (
@@ -31,17 +33,26 @@ export function StudentResultsPage() {
             {rows.map((r) => (
               <li
                 key={r.sessionId}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
+                className="hover:bg-surface-muted relative flex flex-wrap items-center gap-4 px-5 py-4 transition-colors duration-150"
               >
-                <div>
+                <span
+                  className={
+                    r.passed
+                      ? 'bg-success-subtle text-success font-display inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold tabular-nums'
+                      : 'bg-danger-subtle text-danger font-display inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold tabular-nums'
+                  }
+                >
+                  {Math.round(r.percentage)}%
+                </span>
+                <div className="min-w-0 flex-1">
                   <Link
-                    className="text-brand font-medium underline"
+                    className="text-ink font-semibold after:absolute after:inset-0"
                     to={`/student/results/${r.sessionId}`}
                   >
                     {r.examName}
                   </Link>
                   <p className="text-ink-muted mt-0.5 text-sm tabular-nums">
-                    {r.marksObtained} / {r.maxMarks} · {r.percentage}%
+                    {r.marksObtained} / {r.maxMarks} marks
                   </p>
                 </div>
                 <Badge tone={r.passed ? 'success' : 'danger'}>

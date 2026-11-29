@@ -13,11 +13,9 @@ import { AcademicsPage } from './features/admin/academics/AcademicsPage';
 import { QuestionBankPage } from './features/questions/QuestionBankPage';
 import { ResultsPage } from './features/results/ResultsPage';
 import { examHubRoutes } from './features/exams/hub/routes';
-import {
-  StudentResultDetailPage,
-  StudentResultsPage,
-  StudentReviewPage,
-} from './features/student/StudentResultsPages';
+import { StudentResultDetailPage, StudentReviewPage } from './features/student/StudentResultsPages';
+import { StudentResultsHub } from './features/student/StudentResultsHub';
+import { StudentProfilePage } from './features/student/StudentProfilePage';
 import { SystemPage } from './features/admin/system/SystemPage';
 import { SebCheckPage } from './features/seb/SebCheckPage';
 import { MonitoringPage } from './features/monitoring/MonitoringPage';
@@ -27,10 +25,7 @@ import { StudentExamsPage } from './features/student/StudentExamsPage';
 import { ExamInstructionsPage } from './features/student/ExamInstructionsPage';
 import { SubmissionPage } from './features/student/SubmissionPage';
 import { StudentDashboard } from './features/student/StudentDashboard';
-import {
-  StudentLeaderboardPage,
-  StudentProgressPage,
-} from './features/student/StudentProgressPages';
+import { StudentLeaderboardPage } from './features/student/StudentProgressPages';
 
 /*
  * Four route trees (docs/01 §4). The exam runner is lazy-loaded into its own
@@ -51,8 +46,6 @@ const AdminLoginPage = lazy(() => import('./features/auth/AdminLoginPage'));
 const portal = (page: JSX.Element) => (
   <Suspense fallback={<div className="bg-surface min-h-full" />}>{page}</Suspense>
 );
-
-const soon = (title: string, phase: string) => <PlaceholderPage title={title} phase={phase} />;
 
 const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/student/login" replace /> },
@@ -115,12 +108,12 @@ const router = createBrowserRouter([
       { path: 'exams', element: <StudentExamsPage /> },
       { path: 'exams/:id', element: <ExamInstructionsPage /> },
       { path: 'submissions/:sessionId', element: <SubmissionPage /> },
-      { path: 'results', element: <StudentResultsPage /> },
+      { path: 'results', element: <StudentResultsHub /> },
       { path: 'results/:sessionId', element: <StudentResultDetailPage /> },
       { path: 'results/:sessionId/review', element: <StudentReviewPage /> },
-      { path: 'progress', element: <StudentProgressPage /> },
+      { path: 'progress', element: <Navigate to="/student/results?tab=progress" replace /> },
       { path: 'leaderboard/:examId', element: <StudentLeaderboardPage /> },
-      { path: 'profile', element: soon('Profile', 'Phase 2') },
+      { path: 'profile', element: <StudentProfilePage /> },
     ],
   },
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Alert, Badge, Button, Card, CardHeader, TextField } from '../../components/ui';
+import { Alert, Badge, Button, Card, CardHeader, DialogFrame, TextField } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { results, type ResultRow } from '../../lib/endpoints';
 import { ReviewList } from './ReviewList';
@@ -41,16 +41,15 @@ export function SessionResultDialog({
   const valid = marks.trim() !== '' && Number.isFinite(Number(marks)) && reason.trim().length >= 10;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Result for ${row.student.user.fullName}`}
-        className="rounded-card bg-surface flex max-h-[92vh] w-full max-w-4xl flex-col"
-      >
+    <DialogFrame
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      label={`Result for ${row.student.user.fullName}`}
+      className="max-w-4xl"
+    >
         <header className="border-border flex items-center justify-between border-b px-5 py-3.5">
           <div>
-            <h2 className="text-ink text-sm font-semibold">{row.student.user.fullName}</h2>
+            <h2 className="font-display text-ink text-base font-bold">{row.student.user.fullName}</h2>
             <p className="text-ink-subtle text-xs">
               {row.student.studentCode} · attempt {row.session.attemptNo}
               {d ? ` · scored by evaluator ${d.evaluatorVersion}, revision ${d.revision}` : ''}
@@ -169,7 +168,6 @@ export function SessionResultDialog({
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </DialogFrame>
   );
 }
