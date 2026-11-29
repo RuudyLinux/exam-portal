@@ -93,6 +93,19 @@ export const cancelExamSchema = z.object({
 });
 export type CancelExamInput = z.infer<typeof cancelExamSchema>;
 
+/** Feedback for a returned submission, or the reason for a rejection. */
+const decisionNote = z
+  .string()
+  .trim()
+  .min(10, 'Write at least 10 characters so the author knows what to change')
+  .max(2000);
+
+export const returnExamSchema = z.object({ feedback: decisionNote });
+export type ReturnExamInput = z.infer<typeof returnExamSchema>;
+
+export const rejectExamSchema = z.object({ reason: decisionNote });
+export type RejectExamInput = z.infer<typeof rejectExamSchema>;
+
 export const listExamsSchema = paginationSchema.extend({
   status: z.enum(EXAM_STATUSES).optional(),
 });

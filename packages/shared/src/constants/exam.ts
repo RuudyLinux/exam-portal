@@ -16,8 +16,30 @@ export const EXAM_TYPES = [
 ] as const;
 export type ExamType = (typeof EXAM_TYPES)[number];
 
-export const EXAM_STATUSES = ['DRAFT', 'PUBLISHED', 'LIVE', 'CLOSED', 'CANCELLED'] as const;
+/**
+ * DRAFT → READY_FOR_PUBLICATION (staff submit) → PUBLISHED (admin) → LIVE → CLOSED.
+ * Admin may also return a submission to DRAFT, or REJECT it (terminal).
+ */
+export const EXAM_STATUSES = [
+  'DRAFT',
+  'READY_FOR_PUBLICATION',
+  'PUBLISHED',
+  'LIVE',
+  'CLOSED',
+  'CANCELLED',
+  'REJECTED',
+] as const;
 export type ExamStatus = (typeof EXAM_STATUSES)[number];
+
+/** What happened to one submitted version of an exam. */
+export const SUBMISSION_OUTCOMES = [
+  'PENDING',
+  'PUBLISHED',
+  'RETURNED',
+  'REJECTED',
+  'INVALIDATED',
+] as const;
+export type SubmissionOutcome = (typeof SUBMISSION_OUTCOMES)[number];
 
 export const RESULT_VISIBILITIES = ['IMMEDIATE', 'AFTER_WINDOW', 'MANUAL', 'HIDDEN'] as const;
 export type ResultVisibility = (typeof RESULT_VISIBILITIES)[number];

@@ -59,7 +59,8 @@ export const PERMISSIONS: readonly PermissionDef[] = [
   def('exam.create', 'Examinations', 'Create examinations'),
   def('exam.edit', 'Examinations', 'Edit draft examinations'),
   def('exam.assign', 'Examinations', 'Assign examinations to students and batches'),
-  def('exam.publish', 'Examinations', 'Publish examinations'),
+  // Admin-only: staff prepare and submit; publication is the Admin's decision.
+  def('exam.publish', 'Examinations', 'Publish examinations', { grantable: false }),
   def('exam.cancel', 'Examinations', 'Cancel examinations', { grantable: false }),
   def('exam.seb_config', 'Examinations', 'Configure Safe Exam Browser enforcement', {
     grantable: false,

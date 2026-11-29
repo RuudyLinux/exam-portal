@@ -33,6 +33,7 @@ describe('permission catalog', () => {
       'rbac.manage',
       'classes.manage',
       'exam.cancel',
+      'exam.publish',
       'exam.seb_config',
       'result.reevaluate',
       'result.adjust',
