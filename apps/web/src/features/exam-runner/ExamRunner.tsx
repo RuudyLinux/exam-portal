@@ -81,8 +81,8 @@ function Submitted({ runner }: { runner: Runner }) {
   const s = runner.summary;
   return (
     <div className="exam-surface flex min-h-full items-center justify-center p-8">
-      <div className="w-full max-w-lg rounded-[var(--radius-card)] bg-[var(--color-exam-paper)] p-8">
-        <h1 className="text-xl font-semibold text-[var(--color-exam-ink)]">
+      <div className="w-full max-w-lg rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-exam-paper)] p-8 shadow-[var(--shadow-card)]">
+        <h1 className="font-display text-2xl font-extrabold text-[var(--color-exam-ink)]">
           {s?.status === 'AUTO_SUBMITTED'
             ? 'Time is up — your exam was submitted'
             : 'Your exam has been submitted'}
@@ -118,7 +118,7 @@ function Submitted({ runner }: { runner: Runner }) {
           </p>
         )}
         <Link
-          className="mt-6 inline-block rounded-[var(--radius-control)] bg-[var(--color-brand)] px-4 py-2 text-sm text-white"
+          className="mt-6 inline-block rounded-[var(--radius-control)] bg-[var(--color-brand)] px-5 py-2.5 text-sm font-semibold text-white"
           to="/student/exams"
         >
           Back to my examinations
@@ -151,9 +151,9 @@ function RunnerView({ runner }: { runner: Runner }) {
 
   return (
     <div className="exam-surface flex h-full min-h-screen flex-col select-none">
-      <header className="flex flex-wrap items-center justify-between gap-3 bg-[var(--color-exam-header)] px-6 py-3 text-[var(--color-exam-header-ink)]">
+      <header className="flex flex-wrap items-center justify-between gap-3 bg-[var(--color-exam-header)] px-6 py-3 text-[var(--color-exam-header-ink)] shadow-md">
         <div>
-          <p className="font-semibold">{view.session.examName}</p>
+          <p className="font-display text-lg font-bold">{view.session.examName}</p>
           <p className="text-xs text-white/70">{user?.fullName}</p>
         </div>
         <div className="flex items-center gap-6">
@@ -233,7 +233,7 @@ function RunnerView({ runner }: { runner: Runner }) {
 
           <section
             aria-label={`Question ${q.position}`}
-            className="flex-1 rounded-[var(--radius-card)] bg-[var(--color-exam-paper)] p-6"
+            className="flex-1 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-exam-paper)] p-6 shadow-[var(--shadow-card)] sm:p-8"
           >
             <p className="mb-3 flex justify-between text-sm text-[var(--color-ink-muted)]">
               <span className="font-semibold text-[var(--color-exam-ink)]">
@@ -298,7 +298,7 @@ function RunnerView({ runner }: { runner: Runner }) {
 
         <aside
           aria-label="Question palette"
-          className="w-full border-l border-[var(--color-border)] bg-white p-5 lg:w-80"
+          className="w-full border-l border-[var(--color-border)] bg-[var(--color-exam-paper)] p-5 lg:w-80"
         >
           <Legend counts={counts} />
           <div className="mt-4 grid grid-cols-5 gap-2">
@@ -469,9 +469,9 @@ function SubmitDialog({ runner, onClose }: { runner: Runner; onClose: () => void
         role="dialog"
         aria-modal="true"
         aria-label="Submit exam"
-        className="w-full max-w-md rounded-[var(--radius-card)] bg-white p-6"
+        className="w-full max-w-md rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-exam-paper)] p-6 shadow-[var(--shadow-pop)]"
       >
-        <h2 className="text-lg font-semibold">Submit your exam?</h2>
+        <h2 className="font-display text-xl font-bold">Submit your exam?</h2>
         <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
           You cannot change your answers after submitting.
         </p>

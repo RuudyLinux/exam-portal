@@ -1,3 +1,4 @@
+import { ShieldCheck } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { seb, type SebProbe } from '../../lib/endpoints';
@@ -46,8 +47,11 @@ export function SebCheckPage() {
 
   return (
     <div className="bg-surface-muted flex min-h-full items-center justify-center p-6">
-      <div className="rounded-card border-border bg-surface w-full max-w-lg border p-8">
-        <h1 className="text-ink text-lg font-semibold">Safe Exam Browser check</h1>
+      <div className="rounded-card border-border bg-surface shadow-card w-full max-w-lg border p-8">
+        <span className="bg-brand-subtle text-brand mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl">
+          <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+        </span>
+        <h1 className="text-ink text-2xl font-extrabold tracking-tight">Safe Exam Browser check</h1>
         {q.isLoading ? (
           <p className="text-ink-muted mt-4 text-sm">Checking…</p>
         ) : !q.data ? (
