@@ -1,18 +1,54 @@
 import type { ReactNode } from 'react';
+import { cn } from '../../lib/cn';
+import { Sparkline } from './Display';
 
-export { Button } from './Button';
-export { TextField, SelectField } from './Field';
+export { Button, type ButtonProps } from './Button';
+export { TextField, SelectField, TextareaField, CheckboxField, Switch } from './Field';
+export { Dialog, type DialogProps } from './Dialog';
+export { Drawer, type DrawerProps } from './Drawer';
+export { Tabs, TabPanel, type TabItem } from './Tabs';
+export { Menu, type MenuEntry, type MenuAction } from './Menu';
+export { Tooltip } from './Tooltip';
+export { Toaster, toast } from './Toast';
+export {
+  DataTable,
+  Pagination,
+  type Column,
+  type DataTableProps,
+  type PaginationState,
+  type SortState,
+} from './DataTable';
+export { Skeleton, StatusPill, Sparkline, IconBadge } from './Display';
+export { EmptyState } from './EmptyState';
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`rounded-card border-border bg-surface border ${className}`}>{children}</div>
+    <div className={cn('rounded-card border-border bg-surface shadow-card border', className)}>
+      {children}
+    </div>
   );
 }
 
-export function CardHeader({ title, action }: { title: string; action?: ReactNode }) {
+export function CardHeader({
+  title,
+  description,
+  action,
+  icon,
+}: {
+  title: string;
+  description?: ReactNode;
+  action?: ReactNode;
+  icon?: ReactNode;
+}) {
   return (
-    <div className="border-border flex items-center justify-between border-b px-5 py-3.5">
-      <h2 className="text-ink text-sm font-semibold">{title}</h2>
+    <div className="border-border flex items-center justify-between gap-3 border-b px-5 py-3.5">
+      <div className="flex min-w-0 items-center gap-2.5">
+        {icon ? <span className="text-brand">{icon}</span> : null}
+        <div className="min-w-0">
+          <h2 className="text-ink text-sm font-bold">{title}</h2>
+          {description ? <p className="text-ink-subtle text-xs">{description}</p> : null}
+        </div>
+      </div>
       {action}
     </div>
   );
@@ -22,21 +58,43 @@ export function StatCard({
   label,
   value,
   hint,
+  icon,
+  trend,
+  accent,
 }: {
   label: string;
   value: ReactNode;
   hint?: string;
+  icon?: ReactNode;
+  trend?: number[];
+  /** Colour the value with the brand colour. */
+  accent?: boolean;
 }) {
   return (
-    <Card className="px-5 py-4">
-      <p className="text-ink-muted text-sm">{label}</p>
-      <p className="text-ink mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+    <Card className="group relative overflow-hidden px-5 py-4">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-ink-muted text-sm font-medium">{label}</p>
+        {icon ? (
+          <span className="bg-brand-subtle text-brand inline-flex h-8 w-8 items-center justify-center rounded-lg">
+            {icon}
+          </span>
+        ) : null}
+      </div>
+      <p
+        className={cn(
+          'font-display mt-1 text-2xl font-extrabold tabular-nums',
+          accent ? 'text-brand' : 'text-ink',
+        )}
+      >
+        {value}
+      </p>
+      {trend ? <Sparkline values={trend} className="mt-2" /> : null}
       {hint ? <p className="text-ink-subtle mt-1 text-xs">{hint}</p> : null}
     </Card>
   );
 }
 
-type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
+type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'brand';
 
 const TONES: Record<Tone, string> = {
   neutral: 'bg-surface-sunken text-ink-muted',
@@ -44,12 +102,13 @@ const TONES: Record<Tone, string> = {
   warning: 'bg-warning-subtle text-warning',
   danger: 'bg-danger-subtle text-danger',
   info: 'bg-info-subtle text-info',
+  brand: 'bg-brand-subtle text-brand',
 };
 
 export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${TONES[tone]}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${TONES[tone]}`}
     >
       {children}
     </span>
@@ -66,18 +125,9 @@ export function Alert({
   children: ReactNode;
 }) {
   return (
-    <div role="alert" className={`rounded-control px-4 py-3 text-sm ${TONES[tone]}`}>
+    <div role="alert" className={`rounded-card border border-current/10 px-4 py-3 text-sm ${TONES[tone]}`}>
       {title ? <p className="font-semibold">{title}</p> : null}
       <div>{children}</div>
-    </div>
-  );
-}
-
-export function EmptyState({ title, hint }: { title: string; hint?: string }) {
-  return (
-    <div className="px-5 py-12 text-center">
-      <p className="text-ink text-sm font-medium">{title}</p>
-      {hint ? <p className="text-ink-subtle mt-1 text-sm">{hint}</p> : null}
     </div>
   );
 }
@@ -86,15 +136,22 @@ export function PageHeader({
   title,
   description,
   action,
+  eyebrow,
 }: {
-  title: string;
-  description?: string;
+  title: ReactNode;
+  description?: ReactNode;
   action?: ReactNode;
+  eyebrow?: ReactNode;
 }) {
   return (
-    <header className="mb-5 flex items-start justify-between gap-4">
-      <div>
-        <h1 className="text-ink text-xl font-semibold">{title}</h1>
+    <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0">
+        {eyebrow ? (
+          <div className="text-brand mb-1 text-xs font-semibold tracking-wider uppercase">
+            {eyebrow}
+          </div>
+        ) : null}
+        <h1 className="text-ink text-2xl font-extrabold tracking-tight">{title}</h1>
         {description ? <p className="text-ink-muted mt-1 text-sm">{description}</p> : null}
       </div>
       {action}

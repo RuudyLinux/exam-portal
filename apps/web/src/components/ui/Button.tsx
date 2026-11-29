@@ -1,14 +1,17 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { cn } from '../../lib/cn';
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
+type Variant = 'primary' | 'gradient' | 'secondary' | 'danger' | 'ghost';
 type Size = 'sm' | 'md' | 'lg';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-brand text-white hover:bg-brand-hover disabled:bg-border-strong',
+  primary: 'bg-brand text-white shadow-sm hover:bg-brand-hover disabled:opacity-50',
+  gradient:
+    'bg-brand-gradient text-white shadow-sm shadow-brand/25 hover:brightness-110 disabled:opacity-50',
   secondary:
-    'bg-surface text-ink border border-border hover:bg-surface-muted disabled:text-ink-subtle',
-  danger: 'bg-danger text-white hover:opacity-90 disabled:bg-border-strong',
-  ghost: 'bg-transparent text-ink-muted hover:bg-surface-sunken',
+    'bg-surface text-ink border border-border shadow-sm hover:bg-surface-sunken disabled:text-ink-subtle',
+  danger: 'bg-danger text-white shadow-sm hover:opacity-90 disabled:opacity-50',
+  ghost: 'bg-transparent text-ink-muted hover:bg-surface-sunken hover:text-ink',
 };
 
 const SIZES: Record<Size, string> = {
@@ -17,36 +20,56 @@ const SIZES: Record<Size, string> = {
   lg: 'h-12 px-6 text-base',
 };
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+const ICON_SIZES: Record<Size, string> = {
+  sm: 'h-8 w-8',
+  md: 'h-10 w-10',
+  lg: 'h-12 w-12',
+};
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   size?: Size;
   loading?: boolean;
-  children: ReactNode;
+  icon?: ReactNode;
+  /** Square button with only an icon. Requires `aria-label`. */
+  iconOnly?: boolean;
+  children?: ReactNode;
 }
 
-export function Button({
-  variant = 'primary',
-  size = 'md',
-  loading = false,
-  disabled,
-  className = '',
-  children,
-  ...rest
-}: ButtonProps) {
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = 'primary',
+    size = 'md',
+    loading = false,
+    icon,
+    iconOnly = false,
+    disabled,
+    className,
+    children,
+    ...rest
+  },
+  ref,
+) {
   return (
     <button
+      ref={ref}
       {...rest}
       // A double-submitted login or force-submit is a real problem, so a
       // loading button is disabled rather than merely styled as busy.
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`rounded-control inline-flex items-center justify-center gap-2 font-medium transition-colors disabled:cursor-not-allowed ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      className={cn(
+        'rounded-control inline-flex shrink-0 items-center justify-center gap-2 font-medium whitespace-nowrap transition-[background-color,filter,color,box-shadow] duration-150 disabled:cursor-not-allowed',
+        VARIANTS[variant],
+        iconOnly ? ICON_SIZES[size] : SIZES[size],
+        className,
+      )}
     >
-      {loading ? <Spinner /> : null}
-      {children}
+      {loading ? <Spinner /> : icon}
+      {iconOnly ? null : children}
     </button>
   );
-}
+});
 
 function Spinner() {
   return (
