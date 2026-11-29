@@ -57,6 +57,11 @@ services:
       BACKUP_DIR: /backups
       EXPORT_DIR: /exports
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      # Read only by the one-time seed (docs/deployment.md); it refuses a missing or example password.
+      SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-System Administrator}
     volumes:
       - ./uploads:/app/uploads
       - ./backups:/backups

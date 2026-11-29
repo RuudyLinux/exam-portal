@@ -122,3 +122,62 @@ jobs:
           name: playwright-report
           path: apps/web/test-results
           retention-days: 7
+
+  deploy:
+    name: Production stack (Docker Compose) end to end
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @exam/shared build
+      # The same steps docs/deployment.md gives the client.
+      - run: pnpm --filter @exam/web build
+
+      - name: Write .env as an installer would
+        run: |
+          cp .env.example .env
+          {
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "POSTGRES_SUPERUSER_PASSWORD=$(openssl rand -hex 16)"
+            echo "SESSION_SECRET=$(openssl rand -hex 48)"
+            echo "SEED_ADMIN_PASSWORD=Ci-Temporary-Pass-2026"
+          } >> .env
+
+      - name: Start the stack
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --wait --wait-timeout 300
+
+      - name: Seed roles, permissions and the first admin
+        run: docker compose exec -T api npx tsx prisma/seed.ts
+
+      - name: Health, the web app, and a first admin sign-in through nginx
+        run: |
+          curl -fsS http://localhost:3000/api/v1/health | tee /dev/stderr | grep -q '"status":"ok"'
+          curl -fsS http://localhost:3000/ | grep -qi '<div id="root"'
+          code=$(curl -s -o login.json -w '%{http_code}' -H 'Content-Type: application/json' \
+            -d '{"username":"admin","password":"Ci-Temporary-Pass-2026"}' \
+            http://localhost:3000/api/v1/auth/admin/login)
+          cat login.json; echo
+          test "$code" = 200
+          grep -q '"mustChangePassword":true' login.json
+
+      - name: The seed refuses the example admin password in production
+        run: |
+          if docker compose exec -T -e SEED_ADMIN_USERNAME=second -e SEED_ADMIN_PASSWORD='ChangeMe!2026' api npx tsx prisma/seed.ts; then
+            echo "seed accepted the example password"; exit 1
+          fi
+
+      - run: pnpm --filter @exam/web exec playwright install --with-deps chromium
+      - name: Browser smoke tests against the deployed stack
+        run: pnpm test:e2e
+        env:
+          CI: 'true'
+          E2E_BASE_URL: http://localhost:3000
+
+      - if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --tail 200
