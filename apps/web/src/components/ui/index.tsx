@@ -143,21 +143,34 @@ export function PageHeader({
   description,
   action,
   eyebrow,
+  level = 1,
 }: {
   title: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
   eyebrow?: ReactNode;
+  /** 2 when the page is hosted inside another page (e.g. an exam hub tab). */
+  level?: 1 | 2;
 }) {
+  const Heading = level === 1 ? 'h1' : 'h2';
   return (
-    <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+    <header
+      className={cn('flex flex-wrap items-start justify-between gap-4', level === 1 ? 'mb-6' : 'mb-4')}
+    >
       <div className="min-w-0">
         {eyebrow ? (
           <div className="text-brand mb-1 text-xs font-semibold tracking-wider uppercase">
             {eyebrow}
           </div>
         ) : null}
-        <h1 className="text-ink text-2xl font-extrabold tracking-tight">{title}</h1>
+        <Heading
+          className={cn(
+            'text-ink font-extrabold tracking-tight',
+            level === 1 ? 'text-2xl' : 'text-lg',
+          )}
+        >
+          {title}
+        </Heading>
         {description ? <p className="text-ink-muted mt-1 text-sm">{description}</p> : null}
       </div>
       {action}

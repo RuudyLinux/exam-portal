@@ -44,8 +44,12 @@ const FILTERS: [string, string][] = [
   ['SUBMITTED', 'Submitted'],
 ];
 
-export function ExamMonitorPage() {
-  const { examId } = useParams<{ examId: string }>();
+export function ExamMonitorPage({
+  examId: examIdProp,
+  embedded = false,
+}: { examId?: string; embedded?: boolean } = {}) {
+  const params = useParams<{ examId: string }>();
+  const examId = examIdProp ?? params.examId;
   const { user } = useSession();
   const feed = useMonitorFeed(examId!);
   const [status, setStatus] = useState('');
@@ -73,6 +77,7 @@ export function ExamMonitorPage() {
   return (
     <>
       <PageHeader
+        level={embedded ? 2 : 1}
         title="Live monitoring"
         description="Everyone on this exam's roster, updated as it happens."
         action={
@@ -80,9 +85,11 @@ export function ExamMonitorPage() {
             <Badge tone={feed.live ? 'success' : 'warning'}>
               {feed.live ? 'Live' : 'Polling every 10 s'}
             </Badge>
-            <Link to="..">
-              <Button variant="secondary">All live exams</Button>
-            </Link>
+            {embedded ? null : (
+              <Link to="..">
+                <Button variant="secondary">All live exams</Button>
+              </Link>
+            )}
           </div>
         }
       />

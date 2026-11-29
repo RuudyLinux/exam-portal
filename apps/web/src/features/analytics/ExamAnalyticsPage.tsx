@@ -25,8 +25,12 @@ import { ExportMenu } from './ExportMenu';
 const BAND_LABELS = Array.from({ length: 10 }, (_, i) => String(i * 10));
 const TIME_LABELS = Array.from({ length: 10 }, (_, i) => `${i * 10}%`);
 
-export function ExamAnalyticsPage() {
-  const { examId } = useParams<{ examId: string }>();
+export function ExamAnalyticsPage({
+  examId: examIdProp,
+  embedded = false,
+}: { examId?: string; embedded?: boolean } = {}) {
+  const params = useParams<{ examId: string }>();
+  const examId = examIdProp ?? params.examId;
   const { user } = useSession();
   const exam = useQuery({
     queryKey: ['analytics', examId],
@@ -57,12 +61,15 @@ export function ExamAnalyticsPage() {
   return (
     <>
       <PageHeader
-        title={`${a.exam.name} — analytics`}
+        level={embedded ? 2 : 1}
+        title={embedded ? 'Analytics' : `${a.exam.name} — analytics`}
         description="Figures cover the students you can see. Terminated attempts are left out."
         action={
-          <Link className="text-brand text-sm underline" to={`${base}/results/${a.exam.id}`}>
-            Back to results
-          </Link>
+          embedded ? undefined : (
+            <Link className="text-brand text-sm underline" to={`${base}/exams/${a.exam.id}/results`}>
+              Back to results
+            </Link>
+          )
         }
       />
 

@@ -25,8 +25,12 @@ const PAGE_SIZE = 50;
 const errText = (e: unknown): string | null =>
   e instanceof ApiError ? e.message : e ? 'Something went wrong.' : null;
 
-export function ExamResultsPage() {
-  const { examId } = useParams<{ examId: string }>();
+export function ExamResultsPage({
+  examId: examIdProp,
+  embedded = false,
+}: { examId?: string; embedded?: boolean } = {}) {
+  const params = useParams<{ examId: string }>();
+  const examId = examIdProp ?? params.examId;
   const { user } = useSession();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -63,7 +67,8 @@ export function ExamResultsPage() {
   return (
     <>
       <PageHeader
-        title={exam.name}
+        level={embedded ? 2 : 1}
+        title={embedded ? 'Results' : exam.name}
         description="Results for the students you can see."
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -90,7 +95,7 @@ export function ExamResultsPage() {
                 Re-evaluate
               </Button>
             ) : null}
-            <Link to={`${isAdmin ? '/admin' : '/staff'}/results/${exam.id}/analytics`}>
+            <Link to={`${isAdmin ? '/admin' : '/staff'}/exams/${exam.id}/analytics`}>
               <Button variant="secondary">Analytics</Button>
             </Link>
           </div>

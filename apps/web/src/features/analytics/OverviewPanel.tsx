@@ -65,7 +65,7 @@ export function OverviewPanel({ base }: { base: '/admin' | '/staff' }) {
                 />
                 <Link
                   className="text-brand mt-1 inline-block text-xs font-semibold hover:underline"
-                  to={`${base}/results/${t.examId}/analytics`}
+                  to={`${base}/exams/${t.examId}/analytics`}
                 >
                   Open analytics
                 </Link>

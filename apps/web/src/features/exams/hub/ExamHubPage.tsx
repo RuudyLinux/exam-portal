@@ -1,21 +1,41 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import {
+  Activity,
+  BarChart3,
+  CalendarDays,
+  Check,
+  Clock,
+  Eye,
+  LayoutGrid,
+  ListChecks,
+  Pencil,
+  Send,
+  Settings2,
+  ShieldCheck,
+  Trash2,
+  Trophy,
+  Users,
+  XCircle,
+} from 'lucide-react';
 import {
   Alert,
-  Badge,
   Button,
   Card,
   CardHeader,
   EmptyState,
-  PageHeader,
+  Skeleton,
+  StatusPill,
+  TabPanel,
+  Tabs,
   Table,
   Td,
   TextField,
   Th,
-} from '../../components/ui';
-import { RichText } from '../../components/RichText';
-import { ApiError } from '../../lib/api';
+} from '../../../components/ui';
+import { RichText } from '../../../components/RichText';
+import { ApiError } from '../../../lib/api';
 import {
   academics,
   exams,
@@ -23,11 +43,17 @@ import {
   students,
   type ExamDetail,
   type ExamPreview,
-} from '../../lib/endpoints';
-import { hasPermission, useSession } from '../auth/useAuth';
-import { BlueprintBuilder, type RuleDraft } from './BlueprintBuilder';
-import { SebPanel } from './SebPanel';
-import { STATUS_TONE, formatWindow, titleCase, useExamBase } from './ExamsPage';
+  type ExamStatusValue,
+} from '../../../lib/endpoints';
+import { hasPermission, useSession } from '../../auth/useAuth';
+import { BlueprintBuilder, type RuleDraft } from '../BlueprintBuilder';
+import { SebPanel } from '../SebPanel';
+import { formatWindow, titleCase, useExamBase } from '../ExamsPage';
+import { ExamEditorPage } from '../ExamEditorPage';
+import { ExamMonitorPage } from '../../monitoring/ExamMonitorPage';
+import { ExamResultsPage } from '../../results/ExamResultsPage';
+import { ExamAnalyticsPage } from '../../analytics/ExamAnalyticsPage';
+import { HUB_TAB_LABEL, isHubTab, visibleHubTabs, type HubTab } from './hubTabs';
 
 const asDrafts = (e: ExamDetail): RuleDraft[] =>
   e.blueprintRules.map((r) => ({
@@ -42,8 +68,8 @@ const asDrafts = (e: ExamDetail): RuleDraft[] =>
 const errorText = (err: unknown): string | null =>
   err instanceof ApiError ? err.message : err ? 'Something went wrong.' : null;
 
-export function ExamDetailPage() {
-  const { id } = useParams<{ id: string }>();
+export function ExamHubPage() {
+  const { id, tab } = useParams<{ id: string; tab: string }>();
   const { user } = useSession();
   const base = useExamBase();
   const navigate = useNavigate();
@@ -71,7 +97,16 @@ export function ExamDetailPage() {
     },
   });
 
-  if (exam.isLoading) return <EmptyState title="Loading exam…" />;
+  if (exam.isLoading) {
+    return (
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-9 w-72" />
+        <Skeleton className="h-5 w-96" />
+        <Skeleton className="mt-4 h-10 w-full" />
+        <Skeleton className="h-48 w-full" />
+      </div>
+    );
+  }
   if (!exam.data)
     return (
       <EmptyState
@@ -81,28 +116,75 @@ export function ExamDetailPage() {
     );
 
   const e = exam.data;
+  const tabs = visibleHubTabs(e, can);
+  // Unknown or not-permitted tab: fall back to the overview, never a blank page.
+  if (!isHubTab(tab) || !tabs.includes(tab)) {
+    return <Navigate to={`${base}/${e.id}/overview`} replace />;
+  }
+
   const isDraft = e.status === 'DRAFT';
   const open = e.status === 'DRAFT' || e.status === 'PUBLISHED';
   const problems =
     publish.error instanceof ApiError
       ? (publish.error.details?.problems as string[] | undefined)
       : undefined;
+  const hubUrl = (t: HubTab) => `${base}/${e.id}/${t}`;
 
   return (
     <>
-      <PageHeader
-        title={e.name}
-        description={e.description ?? undefined}
-        action={
+      <header className="mb-2">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="mb-2 flex items-center gap-2">
+              <StatusPill status={e.status} />
+              <span className="text-ink-subtle text-xs font-medium">
+                {titleCase(e.type.replace('_', ' '))}
+              </span>
+            </div>
+            <h1 className="text-ink text-2xl font-extrabold tracking-tight sm:text-3xl">{e.name}</h1>
+            <p className="text-ink-muted mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarDays className="h-4 w-4" />
+                {formatWindow(e.windowStart, e.windowEnd)}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="h-4 w-4" />
+                {e.durationMinutes} min
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <ListChecks className="h-4 w-4" />
+                {e.totalQuestions} questions · {Number(e.totalMarks)} marks
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="h-4 w-4" />
+                {e._count.eligibleStudents} students
+              </span>
+            </p>
+            {e.description ? (
+              <p className="text-ink-subtle mt-2 max-w-2xl text-sm">{e.description}</p>
+            ) : null}
+          </div>
+
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <Badge tone={STATUS_TONE[e.status]}>{titleCase(e.status)}</Badge>
+            {e.status === 'LIVE' && tabs.includes('monitor') ? (
+              <Link
+                to={hubUrl('monitor')}
+                className="bg-brand-gradient rounded-control inline-flex h-10 items-center gap-2 px-4 text-sm font-medium text-white shadow-sm hover:brightness-110"
+              >
+                <Activity className="h-4 w-4" />
+                Open monitor
+              </Link>
+            ) : null}
             {isDraft && can('exam.edit') ? (
-              <Link to={`${base}/${e.id}/edit`}>
-                <Button variant="secondary">Edit</Button>
+              <Link to={hubUrl('settings')}>
+                <Button variant="secondary" icon={<Pencil className="h-4 w-4" />}>
+                  Edit
+                </Button>
               </Link>
             ) : null}
             <Button
               variant="secondary"
+              icon={<Eye className="h-4 w-4" />}
               loading={preview.isPending}
               onClick={() => preview.mutate()}
             >
@@ -110,6 +192,8 @@ export function ExamDetailPage() {
             </Button>
             {isDraft && can('exam.publish') ? (
               <Button
+                variant="gradient"
+                icon={<Send className="h-4 w-4" />}
                 loading={publish.isPending}
                 onClick={() => {
                   if (
@@ -130,6 +214,7 @@ export function ExamDetailPage() {
             {isDraft && user?.role === 'ADMIN' ? (
               <Button
                 variant="ghost"
+                icon={<Trash2 className="h-4 w-4" />}
                 loading={remove.isPending}
                 onClick={() => window.confirm('Delete this draft permanently?') && remove.mutate()}
               >
@@ -137,10 +222,10 @@ export function ExamDetailPage() {
               </Button>
             ) : null}
           </div>
-        }
-      />
+        </div>
+      </header>
 
-      <div className="flex flex-col gap-5">
+      <div className="mb-4 flex flex-col gap-3">
         {e.status === 'CANCELLED' ? (
           <Alert tone="danger" title="This exam was cancelled">
             {e.cancelReason}
@@ -159,49 +244,53 @@ export function ExamDetailPage() {
         ) : null}
         {errorText(preview.error) ? <Alert tone="danger">{errorText(preview.error)}</Alert> : null}
         {errorText(remove.error) ? <Alert tone="danger">{errorText(remove.error)}</Alert> : null}
-
-        <Card>
-          <CardHeader title="Summary" />
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 p-5 text-sm sm:grid-cols-4">
-            {[
-              ['Window', formatWindow(e.windowStart, e.windowEnd)],
-              ['Duration', `${e.durationMinutes} minutes`],
-              ['Questions', e.totalQuestions],
-              ['Total marks', `${Number(e.totalMarks)} (pass ${Number(e.passMarks)})`],
-              ['Marking', `+${Number(e.defaultMarks)} / −${Number(e.defaultNegativeMarks)}`],
-              ['Attempts', e.maxAttempts],
-              ['Results', titleCase(e.resultVisibility.replace('_', ' '))],
-              ['Students', e._count.eligibleStudents],
-            ].map(([k, v]) => (
-              <div key={String(k)}>
-                <dt className="text-ink-subtle text-xs uppercase">{k}</dt>
-                <dd className="text-ink mt-0.5">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="Paper blueprint"
-            action={open ? <RecheckButton id={e.id} /> : undefined}
-          />
-          <div className="p-5">
-            <BlueprintBuilder
-              rows={asDrafts(e)}
-              onChange={() => undefined}
-              defaultMarks={Number(e.defaultMarks)}
-              readOnly
-            />
-          </div>
-        </Card>
-
-        <AssignmentCard exam={e} canAssign={can('exam.assign') && open} onSaved={refresh} />
-
-        {can('exam.seb_config') && open ? (
-          <SebPanel examId={e.id} requireSeb={e.requireSeb} />
-        ) : null}
       </div>
+
+      <Tabs
+        value={tab}
+        onValueChange={(t) => navigate(hubUrl(t as HubTab))}
+        items={tabs.map((t) => ({
+          value: t,
+          label: HUB_TAB_LABEL[t],
+          icon: TAB_ICON[t],
+          badge:
+            t === 'monitor' && e.status === 'LIVE' ? (
+              <span className="live-dot" aria-hidden="true" />
+            ) : undefined,
+        }))}
+      >
+        <TabPanel value={tab}>
+          {tab === 'overview' ? (
+            <OverviewTab exam={e} canAssign={can('exam.assign') && open} onSaved={refresh} />
+          ) : tab === 'questions' ? (
+            <Card>
+              <CardHeader
+                title="Paper blueprint"
+                description="How the paper is drawn from the question bank."
+                action={open ? <RecheckButton id={e.id} /> : undefined}
+              />
+              <div className="p-5">
+                <BlueprintBuilder
+                  rows={asDrafts(e)}
+                  onChange={() => undefined}
+                  defaultMarks={Number(e.defaultMarks)}
+                  readOnly
+                />
+              </div>
+            </Card>
+          ) : tab === 'settings' ? (
+            <ExamEditorPage examId={e.id} embedded />
+          ) : tab === 'seb' ? (
+            <SebPanel examId={e.id} requireSeb={e.requireSeb} />
+          ) : tab === 'monitor' ? (
+            <ExamMonitorPage examId={e.id} embedded />
+          ) : tab === 'results' ? (
+            <ExamResultsPage examId={e.id} embedded />
+          ) : (
+            <ExamAnalyticsPage examId={e.id} embedded />
+          )}
+        </TabPanel>
+      </Tabs>
 
       {previewing ? (
         <PreviewDialog preview={previewing} onClose={() => setPreviewing(null)} />
@@ -217,6 +306,111 @@ export function ExamDetailPage() {
         />
       ) : null}
     </>
+  );
+}
+
+const TAB_ICON: Record<HubTab, JSX.Element> = {
+  overview: <LayoutGrid className="h-4 w-4" />,
+  questions: <ListChecks className="h-4 w-4" />,
+  settings: <Settings2 className="h-4 w-4" />,
+  seb: <ShieldCheck className="h-4 w-4" />,
+  monitor: <Activity className="h-4 w-4" />,
+  results: <Trophy className="h-4 w-4" />,
+  analytics: <BarChart3 className="h-4 w-4" />,
+};
+
+const LIFECYCLE: { status: ExamStatusValue; label: string }[] = [
+  { status: 'DRAFT', label: 'Draft' },
+  { status: 'PUBLISHED', label: 'Published' },
+  { status: 'LIVE', label: 'Live' },
+  { status: 'CLOSED', label: 'Closed' },
+];
+
+function Lifecycle({ status }: { status: ExamStatusValue }) {
+  if (status === 'CANCELLED') {
+    return (
+      <p className="text-danger inline-flex items-center gap-2 text-sm font-semibold">
+        <XCircle className="h-4 w-4" /> Cancelled — this exam will not run.
+      </p>
+    );
+  }
+  const at = LIFECYCLE.findIndex((s) => s.status === status);
+  return (
+    <ol className="flex items-center gap-2" aria-label="Exam lifecycle">
+      {LIFECYCLE.map((step, i) => {
+        const done = i < at;
+        const current = i === at;
+        return (
+          <li key={step.status} className="flex flex-1 items-center gap-2">
+            <span
+              aria-current={current ? 'step' : undefined}
+              className={
+                current
+                  ? 'bg-brand-gradient inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white shadow'
+                  : done
+                    ? 'bg-brand-subtle text-brand inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full'
+                    : 'bg-surface-sunken text-ink-subtle inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold'
+              }
+            >
+              {done ? <Check className="h-3.5 w-3.5" /> : i + 1}
+            </span>
+            <span
+              className={
+                current ? 'text-ink text-sm font-semibold' : 'text-ink-muted hidden text-sm sm:inline'
+              }
+            >
+              {step.label}
+            </span>
+            {i < LIFECYCLE.length - 1 ? (
+              <span
+                className={done ? 'bg-brand h-0.5 flex-1 rounded' : 'bg-border h-0.5 flex-1 rounded'}
+              />
+            ) : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function OverviewTab({
+  exam: e,
+  canAssign,
+  onSaved,
+}: {
+  exam: ExamDetail;
+  canAssign: boolean;
+  onSaved: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-5">
+      <Card className="p-5">
+        <Lifecycle status={e.status} />
+      </Card>
+
+      <Card>
+        <CardHeader title="Summary" />
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 p-5 text-sm sm:grid-cols-4">
+          {[
+            ['Window', formatWindow(e.windowStart, e.windowEnd)],
+            ['Duration', `${e.durationMinutes} minutes`],
+            ['Questions', e.totalQuestions],
+            ['Total marks', `${Number(e.totalMarks)} (pass ${Number(e.passMarks)})`],
+            ['Marking', `+${Number(e.defaultMarks)} / −${Number(e.defaultNegativeMarks)}`],
+            ['Attempts', e.maxAttempts],
+            ['Results', titleCase(e.resultVisibility.replace('_', ' '))],
+            ['Students', e._count.eligibleStudents],
+          ].map(([k, v]) => (
+            <div key={String(k)}>
+              <dt className="text-ink-subtle text-xs font-semibold tracking-wide uppercase">{k}</dt>
+              <dd className="text-ink mt-1 font-medium">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+
+      <AssignmentCard exam={e} canAssign={canAssign} onSaved={onSaved} />
+    </div>
   );
 }
 

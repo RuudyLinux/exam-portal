@@ -11,11 +11,8 @@ import { StudentsPage } from './features/admin/students/StudentsPage';
 import { StaffPage } from './features/admin/staff/StaffPage';
 import { AcademicsPage } from './features/admin/academics/AcademicsPage';
 import { QuestionBankPage } from './features/questions/QuestionBankPage';
-import { ExamsPage } from './features/exams/ExamsPage';
-import { ExamEditorPage } from './features/exams/ExamEditorPage';
-import { ExamDetailPage } from './features/exams/ExamDetailPage';
 import { ResultsPage } from './features/results/ResultsPage';
-import { ExamResultsPage } from './features/results/ExamResultsPage';
+import { examHubRoutes } from './features/exams/hub/routes';
 import {
   StudentResultDetailPage,
   StudentResultsPage,
@@ -24,14 +21,12 @@ import {
 import { SystemPage } from './features/admin/system/SystemPage';
 import { SebCheckPage } from './features/seb/SebCheckPage';
 import { MonitoringPage } from './features/monitoring/MonitoringPage';
-import { ExamMonitorPage } from './features/monitoring/ExamMonitorPage';
 import { SecurityEventsPage } from './features/monitoring/SecurityEventsPage';
 import { StaffDashboard } from './features/staff/StaffDashboard';
 import { StudentExamsPage } from './features/student/StudentExamsPage';
 import { ExamInstructionsPage } from './features/student/ExamInstructionsPage';
 import { SubmissionPage } from './features/student/SubmissionPage';
 import { StudentDashboard } from './features/student/StudentDashboard';
-import { ExamAnalyticsPage } from './features/analytics/ExamAnalyticsPage';
 import {
   StudentLeaderboardPage,
   StudentProgressPage,
@@ -82,15 +77,9 @@ const router = createBrowserRouter([
       { path: 'staff', element: <StaffPage /> },
       { path: 'academics', element: <AcademicsPage /> },
       { path: 'questions', element: <QuestionBankPage /> },
-      { path: 'exams', element: <ExamsPage /> },
-      { path: 'exams/new', element: <ExamEditorPage /> },
-      { path: 'exams/:id', element: <ExamDetailPage /> },
-      { path: 'exams/:id/edit', element: <ExamEditorPage /> },
       { path: 'monitoring', element: <MonitoringPage /> },
-      { path: 'monitoring/:examId', element: <ExamMonitorPage /> },
+      ...examHubRoutes(),
       { path: 'results', element: <ResultsPage /> },
-      { path: 'results/:examId', element: <ExamResultsPage /> },
-      { path: 'results/:examId/analytics', element: <ExamAnalyticsPage /> },
       { path: 'security', element: <SecurityEventsPage /> },
       { path: 'system', element: <SystemPage /> },
     ],
@@ -107,16 +96,10 @@ const router = createBrowserRouter([
       { index: true, element: <StaffDashboard /> },
       { path: 'students', element: <StudentsPage /> },
       { path: 'questions', element: <QuestionBankPage /> },
-      { path: 'exams', element: <ExamsPage /> },
-      { path: 'exams/new', element: <ExamEditorPage /> },
-      { path: 'exams/:id', element: <ExamDetailPage /> },
-      { path: 'exams/:id/edit', element: <ExamEditorPage /> },
       { path: 'monitoring', element: <MonitoringPage /> },
-      { path: 'monitoring/:examId', element: <ExamMonitorPage /> },
+      ...examHubRoutes(),
       { path: 'security', element: <SecurityEventsPage /> },
       { path: 'results', element: <ResultsPage /> },
-      { path: 'results/:examId', element: <ExamResultsPage /> },
-      { path: 'results/:examId/analytics', element: <ExamAnalyticsPage /> },
     ],
   },
 
