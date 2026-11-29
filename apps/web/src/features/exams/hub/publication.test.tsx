@@ -14,6 +14,7 @@ const submit = vi.fn();
 const publish = vi.fn();
 const returnForChanges = vi.fn();
 const reject = vi.fn();
+const publicationSettings = vi.fn();
 
 vi.mock('../../../lib/endpoints', () => ({
   exams: {
@@ -23,6 +24,7 @@ vi.mock('../../../lib/endpoints', () => ({
     publish: (id: string) => publish(id),
     returnForChanges: (id: string, f: string) => returnForChanges(id, f),
     reject: (id: string, r: string) => reject(id, r),
+    publicationSettings: () => publicationSettings(),
     eligible: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }),
     preview: vi.fn(),
     remove: vi.fn(),
@@ -116,8 +118,19 @@ function renderHub(path = '/admin/exams/5/overview') {
 }
 
 beforeEach(() => {
-  for (const m of [get, submissions, submit, publish, returnForChanges, reject]) m.mockReset();
+  for (const m of [
+    get,
+    submissions,
+    submit,
+    publish,
+    returnForChanges,
+    reject,
+    publicationSettings,
+  ]) {
+    m.mockReset();
+  }
   submissions.mockResolvedValue([]);
+  publicationSettings.mockResolvedValue({ requireSecondAdmin: false });
   vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 
@@ -209,6 +222,18 @@ describe('admin on a submitted exam', () => {
     await waitFor(() => expect(reject).toHaveBeenCalledWith('5', 'Duplicates the mid-term.'));
   });
 
+  it('history says what changed from the previous version', async () => {
+    submissions.mockResolvedValue([
+      { ...version(2, 'PENDING'), changedFromPrevious: ['schedule', 'roster'] },
+      { ...version(1, 'RETURNED', 'Fix marks.'), changedFromPrevious: null },
+    ]);
+    renderHub();
+    const card = await screen.findByRole('region', { name: 'Submission history' });
+    expect(
+      await within(card).findByText('Changed from version 1: schedule, students'),
+    ).toBeInTheDocument();
+  });
+
   it('shows every submitted version in the history', async () => {
     renderHub();
     const card = await screen.findByRole('region', { name: 'Submission history' });
@@ -227,5 +252,52 @@ describe('rejected exam', () => {
     renderHub('/staff/exams/5/overview');
     const banner = await screen.findByRole('status', { name: 'Rejected' });
     expect(within(banner).getByText('Duplicates the mid-term.')).toBeInTheDocument();
+  });
+});
+
+describe('second-admin approval', () => {
+  // The admin in these tests has id '1'.
+  const mine = (status: string) => ({ ...exam(status), createdById: '1' });
+
+  beforeEach(() => {
+    session.user = ADMIN;
+  });
+
+  it('with the setting off, an admin publishes their own draft directly', async () => {
+    get.mockResolvedValue(mine('DRAFT'));
+    renderHub();
+    expect(await screen.findByRole('button', { name: 'Publish' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Submit for publication/ })).toBeNull();
+  });
+
+  it('with the setting on, an admin submits their own draft instead of publishing it', async () => {
+    publicationSettings.mockResolvedValue({ requireSecondAdmin: true });
+    get.mockResolvedValue(mine('DRAFT'));
+    submit.mockResolvedValue(mine('READY_FOR_PUBLICATION'));
+    renderHub();
+    await userEvent.click(await screen.findByRole('button', { name: /Submit for publication/ }));
+    await waitFor(() => expect(submit).toHaveBeenCalledWith('5'));
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+  });
+
+  it('with the setting on, the author admin sees a second admin must publish', async () => {
+    publicationSettings.mockResolvedValue({ requireSecondAdmin: true });
+    get.mockResolvedValue(mine('READY_FOR_PUBLICATION'));
+    submissions.mockResolvedValue([
+      { ...version(1, 'PENDING'), submittedBy: { id: '1', fullName: 'Asha Admin', role: 'ADMIN' } },
+    ]);
+    renderHub();
+    expect(
+      await screen.findByRole('status', { name: 'Second approval needed' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+  });
+
+  it("with the setting on, an admin still publishes someone else's submission", async () => {
+    publicationSettings.mockResolvedValue({ requireSecondAdmin: true });
+    get.mockResolvedValue({ ...exam('READY_FOR_PUBLICATION'), createdById: '2' });
+    submissions.mockResolvedValue([version(1, 'PENDING')]);
+    renderHub();
+    expect(await screen.findByRole('button', { name: 'Publish' })).toBeInTheDocument();
   });
 });

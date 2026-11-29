@@ -34,15 +34,34 @@ export function AcademicsPage() {
         value={tab}
         onValueChange={(v) => setParams({ tab: v }, { replace: true })}
         items={[
-          { value: 'classes', label: 'Classes', icon: <School className="h-4 w-4" />, badge: count(classes.data?.length) },
-          { value: 'batches', label: 'Batches', icon: <Layers className="h-4 w-4" />, badge: count(batches.data?.length) },
-          { value: 'subjects', label: 'Subjects', icon: <BookOpen className="h-4 w-4" />, badge: count(subjects.data?.length) },
+          {
+            value: 'classes',
+            label: 'Classes',
+            icon: <School className="h-4 w-4" />,
+            badge: count(classes.data?.length),
+          },
+          {
+            value: 'batches',
+            label: 'Batches',
+            icon: <Layers className="h-4 w-4" />,
+            badge: count(batches.data?.length),
+          },
+          {
+            value: 'subjects',
+            label: 'Subjects',
+            icon: <BookOpen className="h-4 w-4" />,
+            badge: count(subjects.data?.length),
+          },
         ]}
       >
         <TabPanel value="classes">
           <DataTable
             columns={[
-              { key: 'name', header: 'Name', cell: (r) => <span className="font-medium">{r.name}</span> },
+              {
+                key: 'name',
+                header: 'Name',
+                cell: (r) => <span className="font-medium">{r.name}</span>,
+              },
               { key: 'year', header: 'Academic year', cell: (r) => r.academicYear },
               { key: 'batches', header: 'Batches', cell: (r) => r._count.batches },
               { key: 'students', header: 'Students', cell: (r) => r._count.students },
@@ -61,7 +80,11 @@ export function AcademicsPage() {
         <TabPanel value="batches">
           <DataTable
             columns={[
-              { key: 'name', header: 'Batch', cell: (r) => <span className="font-medium">{r.name}</span> },
+              {
+                key: 'name',
+                header: 'Batch',
+                cell: (r) => <span className="font-medium">{r.name}</span>,
+              },
               { key: 'class', header: 'Class', cell: (r) => r.class.name },
               { key: 'students', header: 'Students', cell: (r) => r._count.students },
             ]}
@@ -79,8 +102,16 @@ export function AcademicsPage() {
         <TabPanel value="subjects">
           <DataTable
             columns={[
-              { key: 'code', header: 'Code', cell: (r) => <span className="font-mono text-xs">{r.code}</span> },
-              { key: 'name', header: 'Name', cell: (r) => <span className="font-medium">{r.name}</span> },
+              {
+                key: 'code',
+                header: 'Code',
+                cell: (r) => <span className="font-mono text-xs">{r.code}</span>,
+              },
+              {
+                key: 'name',
+                header: 'Name',
+                cell: (r) => <span className="font-medium">{r.name}</span>,
+              },
               { key: 'chapters', header: 'Chapters', cell: (r) => r._count.chapters },
               { key: 'questions', header: 'Questions', cell: (r) => r._count.questions },
             ]}

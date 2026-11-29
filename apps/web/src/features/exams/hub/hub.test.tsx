@@ -135,7 +135,12 @@ beforeEach(() => {
 describe('visibleHubTabs', () => {
   const all = () => true;
   it('matches today’s rules for each status', () => {
-    expect(visibleHubTabs({ status: 'DRAFT' }, all)).toEqual(['overview', 'questions', 'settings', 'seb']);
+    expect(visibleHubTabs({ status: 'DRAFT' }, all)).toEqual([
+      'overview',
+      'questions',
+      'settings',
+      'seb',
+    ]);
     expect(visibleHubTabs({ status: 'PUBLISHED' }, all)).toEqual([
       'overview',
       'questions',
@@ -161,7 +166,9 @@ describe('visibleHubTabs', () => {
   });
 
   it('drops tabs the user lacks permission for', () => {
-    expect(visibleHubTabs({ status: 'LIVE' }, (p) => p !== 'exam.monitor')).not.toContain('monitor');
+    expect(visibleHubTabs({ status: 'LIVE' }, (p) => p !== 'exam.monitor')).not.toContain(
+      'monitor',
+    );
     expect(visibleHubTabs({ status: 'DRAFT' }, (p) => p !== 'exam.edit')).not.toContain('settings');
     expect(visibleHubTabs({ status: 'CLOSED' }, (p) => p !== 'result.view')).toEqual([
       'overview',
@@ -174,39 +181,51 @@ describe('exam hub routing', () => {
   it('bare exam URL opens the overview', async () => {
     get.mockResolvedValue(exam('DRAFT'));
     renderAt('/admin/exams/5');
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/5/overview'));
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/5/overview'),
+    );
     expect(await screen.findByRole('heading', { name: 'Physics Mid-Term' })).toBeInTheDocument();
   });
 
   it('unknown tab redirects to overview', async () => {
     get.mockResolvedValue(exam('DRAFT'));
     renderAt('/admin/exams/5/foo');
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/5/overview'));
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/5/overview'),
+    );
   });
 
   it('not-permitted tab redirects to overview', async () => {
     get.mockResolvedValue(exam('LIVE'));
     renderAt('/admin/exams/5/settings');
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/5/overview'));
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/5/overview'),
+    );
   });
 
   it('old monitor URL redirects to the hub', async () => {
     get.mockResolvedValue(exam('LIVE'));
     renderAt('/admin/monitoring/5');
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/5/monitor'));
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/5/monitor'),
+    );
     expect(await screen.findByText('monitor body 5')).toBeInTheDocument();
   });
 
   it('old monitor URL of a finished exam lands on its results', async () => {
     get.mockResolvedValue(exam('CLOSED'));
     renderAt('/admin/monitoring/5');
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/5/results'));
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/5/results'),
+    );
   });
 
   it('old results and analytics URLs redirect', async () => {
     get.mockResolvedValue(exam('CLOSED'));
     renderAt('/staff/results/5');
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/staff/exams/5/results'));
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent('/staff/exams/5/results'),
+    );
   });
 
   it('old analytics URL redirects', async () => {
@@ -220,7 +239,9 @@ describe('exam hub routing', () => {
   it('old edit URL redirects to settings', async () => {
     get.mockResolvedValue(exam('DRAFT'));
     renderAt('/admin/exams/5/edit');
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/5/settings'));
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/5/settings'),
+    );
     expect(await screen.findByText('settings body 5')).toBeInTheDocument();
   });
 
@@ -228,7 +249,9 @@ describe('exam hub routing', () => {
     get.mockResolvedValue(exam('CLOSED'));
     renderAt('/admin/exams/5/overview');
     await userEvent.click(await screen.findByRole('tab', { name: /Results/ }));
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/5/results'));
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/5/results'),
+    );
     expect(await screen.findByText('results body 5')).toBeInTheDocument();
   });
 

@@ -192,8 +192,9 @@ A dump copied into `./backups` from another server appears in the list automatic
 
 **Verified by automated tests** (against a real PostgreSQL and the real application): SEB enforcement as described in §5.4; the `.seb` generator's output; network analysis; backups, their verification, retention, path safety and adoption; the restore drill, including the audit-table protections surviving a restore; the guard that refuses a restore while a student is sitting; analytics figures against hand arithmetic; a 300-student export to PDF, Excel and CSV while the API keeps answering (see `docs/analytics.md`).
 
+**Verified on every change by continuous integration** (`.github/workflows/ci.yml`, job "Production stack"): the install in §3 exactly as written. It builds the web app and the API image, starts `docker-compose.yml` + `docker-compose.prod.yml` until every health check passes, runs the seed, signs in as the first admin through nginx (password change forced), confirms the seed refuses the example password, and runs the browser smoke tests against the running stack.
+
 **Not verified in development, and needing a first run on real hardware:**
 
 - **A real Safe Exam Browser** accepting the generated file and sending hashes in the computed form (§5.3).
-- **The Docker images and compose files.** Docker was not available in the development environment, so `docker-compose.yml`, `docker-compose.prod.yml`, `apps/api/Dockerfile` and `deploy/db-init/01-app-role.sh` were reviewed but **never built or run**. Expect to fix small things on first `docker compose up`. The application itself, built the same way the image builds it, was run and tested.
 - **Everything on a second physical machine**: the network checks, the firewall rules, and students on real lab computers.

@@ -205,7 +205,9 @@ export function QuestionBankPage() {
     {
       key: 'difficulty',
       header: 'Difficulty',
-      cell: (row) => <Badge tone={DIFFICULTY_TONE[row.difficulty]}>{titleCase(row.difficulty)}</Badge>,
+      cell: (row) => (
+        <Badge tone={DIFFICULTY_TONE[row.difficulty]}>{titleCase(row.difficulty)}</Badge>
+      ),
     },
     {
       key: 'marks',

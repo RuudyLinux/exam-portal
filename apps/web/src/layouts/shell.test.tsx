@@ -22,7 +22,10 @@ vi.mock('../lib/endpoints', () => ({
   monitoring: { live: vi.fn().mockResolvedValue([]) },
 }));
 
-const userWith = (permissions: string[], over: Partial<AuthenticatedUser> = {}): AuthenticatedUser => ({
+const userWith = (
+  permissions: string[],
+  over: Partial<AuthenticatedUser> = {},
+): AuthenticatedUser => ({
   id: '1',
   username: 'admin1',
   email: null,
@@ -55,7 +58,9 @@ function renderShell(path: string, portal: 'admin' | 'student' = 'admin') {
         <Routes>
           <Route
             path={base}
-            element={<AppShell portal={portal} nav={portal === 'admin' ? ADMIN_NAV : STUDENT_NAV} />}
+            element={
+              <AppShell portal={portal} nav={portal === 'admin' ? ADMIN_NAV : STUDENT_NAV} />
+            }
           >
             <Route index element={<p>home page</p>} />
             <Route path="*" element={<p>inner page</p>} />

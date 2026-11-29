@@ -102,25 +102,25 @@ export function QuestionEditorDialog({
       label={questionId ? 'Edit question' : 'New question'}
       className="max-w-6xl"
     >
-        {questionId && detail.isLoading ? (
-          <div className="text-ink-muted p-8 text-sm">Loading question…</div>
-        ) : questionId && !detail.data ? (
-          <div className="p-8">
-            <Alert tone="danger">That question could not be loaded.</Alert>
-            <div className="mt-4">
-              <Button variant="secondary" onClick={onClose}>
-                Close
-              </Button>
-            </div>
+      {questionId && detail.isLoading ? (
+        <div className="text-ink-muted p-8 text-sm">Loading question…</div>
+      ) : questionId && !detail.data ? (
+        <div className="p-8">
+          <Alert tone="danger">That question could not be loaded.</Alert>
+          <div className="mt-4">
+            <Button variant="secondary" onClick={onClose}>
+              Close
+            </Button>
           </div>
-        ) : (
-          <EditorForm
-            questionId={questionId}
-            initial={detail.data ? fromDetail(detail.data) : blank()}
-            status={detail.data?.status}
-            onClose={onClose}
-          />
-        )}
+        </div>
+      ) : (
+        <EditorForm
+          questionId={questionId}
+          initial={detail.data ? fromDetail(detail.data) : blank()}
+          status={detail.data?.status}
+          onClose={onClose}
+        />
+      )}
     </DialogFrame>
   );
 }

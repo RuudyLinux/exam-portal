@@ -34,7 +34,8 @@ export function OverviewPanel({ base }: { base: '/admin' | '/staff' }) {
         <StatCard
           label="Closed"
           value={o ? (exams.CLOSED ?? 0) : '—'}
-          icon={<CheckCircle2 className="h-4 w-4" />}        />
+          icon={<CheckCircle2 className="h-4 w-4" />}
+        />
       </div>
 
       <Card>

@@ -93,7 +93,9 @@ describe('DataTable', () => {
   });
 
   it('shows an error message', () => {
-    render(<DataTable columns={columns} rows={undefined} error="Server down" rowKey={(r) => r.id} />);
+    render(
+      <DataTable columns={columns} rows={undefined} error="Server down" rowKey={(r) => r.id} />,
+    );
     expect(screen.getByText('Server down')).toBeInTheDocument();
   });
 

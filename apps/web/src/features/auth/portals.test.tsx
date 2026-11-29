@@ -132,7 +132,9 @@ describe('portal routing', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Account menu' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(portalLoginRoute(role)));
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent(portalLoginRoute(role)),
+    );
   });
 
   it('expired session on a staff route redirects to the staff login', () => {

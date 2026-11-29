@@ -27,7 +27,10 @@ export function PublicationQueuePage() {
       key: 'exam',
       header: 'Exam',
       cell: (e) => (
-        <Link className="text-ink hover:text-brand font-semibold" to={`/admin/exams/${e.id}/overview`}>
+        <Link
+          className="text-ink hover:text-brand font-semibold"
+          to={`/admin/exams/${e.id}/overview`}
+        >
           {e.name}
         </Link>
       ),

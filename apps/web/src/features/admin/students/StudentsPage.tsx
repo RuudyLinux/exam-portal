@@ -114,9 +114,7 @@ export function StudentsPage() {
             : 'Import a CSV or add students individually to get started.',
         }}
         pagination={
-          total > PAGE_SIZE
-            ? { page, limit: PAGE_SIZE, total, onPageChange: setPage }
-            : undefined
+          total > PAGE_SIZE ? { page, limit: PAGE_SIZE, total, onPageChange: setPage } : undefined
         }
       />
 

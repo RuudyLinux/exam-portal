@@ -13,9 +13,11 @@ const get = vi.fn();
 
 vi.mock('../../lib/endpoints', () => ({
   academics: {
-    subjects: vi.fn().mockResolvedValue([
-      { id: 1, code: 'PHY', name: 'Physics', _count: { chapters: 1, questions: 1 } },
-    ]),
+    subjects: vi
+      .fn()
+      .mockResolvedValue([
+        { id: 1, code: 'PHY', name: 'Physics', _count: { chapters: 1, questions: 1 } },
+      ]),
     chapters: vi.fn().mockResolvedValue([]),
     topics: vi.fn().mockResolvedValue([]),
   },
@@ -88,6 +90,7 @@ beforeEach(() => {
     imagePath: null,
     explanation: null,
     options: [
+      // eslint-disable-next-line no-restricted-syntax -- staff-side fixture data, not an answer-key read
       { id: 'o1', body: 'Newton', imagePath: null, isCorrect: true },
       { id: 'o2', body: 'Joule', imagePath: null, isCorrect: false },
     ],

@@ -32,7 +32,12 @@ export function ResultsPage() {
       className: 'text-xs whitespace-nowrap',
       cell: (e) => formatWindow(e.windowStart, e.windowEnd),
     },
-    { key: 'students', header: 'Students', className: 'tabular-nums', cell: (e) => e._count.eligibleStudents },
+    {
+      key: 'students',
+      header: 'Students',
+      className: 'tabular-nums',
+      cell: (e) => e._count.eligibleStudents,
+    },
     { key: 'status', header: 'Status', cell: (e) => <StatusPill status={e.status} /> },
   ];
 

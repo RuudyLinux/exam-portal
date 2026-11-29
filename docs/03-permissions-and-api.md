@@ -45,20 +45,20 @@ Staff effective permissions = `STAFF role baseline` ∪ `user_permissions where 
 
 ### Examinations
 
-| Capability                                |            Admin            |       Staff        |          Student          |
-| ----------------------------------------- | :-------------------------: | :----------------: | :-----------------------: |
-| View exams                                |              ✔              |         ◐          |       assigned only       |
-| Create exam                               |              ✔              | ⚙ `exam.create` ◐  |             ✘             |
-| Edit exam (DRAFT)                         |              ✔              |  ⚙ `exam.edit` ◐   |             ✘             |
-| Edit exam after publish                   | ✔ (restricted set, audited) |         ✘          |             ✘             |
-| Configure blueprint / randomization       |              ✔              | ⚙ `exam.create` ◐  |             ✘             |
-| Assign exam to students/batches           |              ✔              | ⚙ `exam.assign` ◐  |             ✘             |
-| Submit exam for publication               |              ✔              |  ⚙ `exam.edit` ◐   |             ✘             |
-| Publish / return / reject a submission    |              ✔              |         ✘          |             ✘             |
-| Cancel exam                               |              ✔              |         ✘          |             ✘             |
-| Configure marking / duration / pass marks |              ✔              | ⚙ `exam.create` ◐  |             ✘             |
-| Configure `require_seb`, SEB keys         |              ✔              |         ✘          |             ✘             |
-| Take an exam                              |              ✘              |         ✘          | ✔ if eligible & in window |
+| Capability                                |            Admin            |       Staff       |          Student          |
+| ----------------------------------------- | :-------------------------: | :---------------: | :-----------------------: |
+| View exams                                |              ✔              |         ◐         |       assigned only       |
+| Create exam                               |              ✔              | ⚙ `exam.create` ◐ |             ✘             |
+| Edit exam (DRAFT)                         |              ✔              |  ⚙ `exam.edit` ◐  |             ✘             |
+| Edit exam after publish                   | ✔ (restricted set, audited) |         ✘         |             ✘             |
+| Configure blueprint / randomization       |              ✔              | ⚙ `exam.create` ◐ |             ✘             |
+| Assign exam to students/batches           |              ✔              | ⚙ `exam.assign` ◐ |             ✘             |
+| Submit exam for publication               |              ✔              |  ⚙ `exam.edit` ◐  |             ✘             |
+| Publish / return / reject a submission    |              ✔              |         ✘         |             ✘             |
+| Cancel exam                               |              ✔              |         ✘         |             ✘             |
+| Configure marking / duration / pass marks |              ✔              | ⚙ `exam.create` ◐ |             ✘             |
+| Configure `require_seb`, SEB keys         |              ✔              |         ✘         |             ✘             |
+| Take an exam                              |              ✘              |         ✘         | ✔ if eligible & in window |
 
 ### Live monitoring
 
@@ -186,6 +186,8 @@ Rate-limited 5/min/IP + per-username. 5 failures → 15-minute lock (`locked_unt
 | POST   | `/exams/:id/reject`             | admin — `{ reason }` ≥ 10 chars; REJECTED, final                             |
 | POST   | `/exams/:id/cancel`             | admin — reason required                                                      |
 | GET    | `/exams/:id/seb-config`         | admin — downloads the generated `.seb` file                                  |
+| GET    | `/system/settings/publication`  | admin + `exam.publish` — `{ requireSecondAdmin }`                            |
+| PUT    | `/system/settings/publication`  | admin + `exam.publish` — audited; turning on needs ≥ 2 active admins         |
 
 ### Student exam runtime — `/exam-session`
 
@@ -311,5 +313,11 @@ DRAFT ─submit─▶ READY_FOR_PUBLICATION ─publish─▶ PUBLISHED ─▶ LI
   Cancelling a submitted exam invalidates its pending version.
 - An Admin may publish their own draft in one step; it is still recorded as a
   version, so history is complete.
+- **Second-admin setting** (`requireSecondAdmin`, System page, off by default).
+  When on, an Admin cannot publish an exam they created or submitted: the response
+  is 403 `SECOND_APPROVER_REQUIRED` and nothing changes. They submit it instead,
+  and a different Admin publishes it. Staff submissions still need one Admin. It
+  can only be turned on while at least two active Admins exist, so a single-admin
+  installation is never locked out; turning it off is always allowed.
 - Migration `20261129000000_exam_publication_handoff` removed every staff
   `exam.publish` grant, writing one `rbac.revoke.migration` audit row per grant.

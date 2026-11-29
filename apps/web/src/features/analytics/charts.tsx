@@ -41,7 +41,8 @@ export function Meter({
   tone?: 'brand' | 'danger' | 'success';
 }) {
   const w = Math.max(0, Math.min(100, pct ?? 0));
-  const fill = tone === 'danger' ? 'bg-danger' : tone === 'success' ? 'bg-success' : 'bg-brand-gradient';
+  const fill =
+    tone === 'danger' ? 'bg-danger' : tone === 'success' ? 'bg-success' : 'bg-brand-gradient';
   return (
     <div>
       <div className="flex justify-between gap-3 text-sm">

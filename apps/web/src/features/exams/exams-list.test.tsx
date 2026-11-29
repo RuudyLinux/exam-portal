@@ -152,7 +152,9 @@ describe('ExamEditorPage', () => {
     wrap(<ExamEditorPage examId="9" embedded />, '/admin/exams/hub-host');
     await screen.findByDisplayValue('Chemistry Unit');
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/9/overview'));
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/9/overview'),
+    );
   });
 
   it('shows a step rail on the standalone create page', async () => {

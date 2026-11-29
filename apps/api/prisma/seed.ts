@@ -59,10 +59,21 @@ async function seedRolesAndPermissions(): Promise<void> {
   }
 }
 
+const EXAMPLE_PASSWORD = 'ChangeMe!2026';
+
 async function seedFirstAdmin(): Promise<void> {
   const username = process.env.SEED_ADMIN_USERNAME ?? 'admin';
-  const password = process.env.SEED_ADMIN_PASSWORD ?? 'ChangeMe!2026';
-  const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.local';
+  const password = process.env.SEED_ADMIN_PASSWORD ?? EXAMPLE_PASSWORD;
+  // A production install must never start with the password printed in .env.example.
+  if (process.env.NODE_ENV === 'production') {
+    if (!process.env.SEED_ADMIN_PASSWORD || password === EXAMPLE_PASSWORD || password.length < 12) {
+      throw new Error(
+        'Set SEED_ADMIN_PASSWORD in .env to a temporary password of at least 12 characters ' +
+          '(not the example value) before seeding a production install.',
+      );
+    }
+  }
+  const email = process.env.SEED_ADMIN_EMAIL || null;
   const fullName = process.env.SEED_ADMIN_NAME ?? 'System Administrator';
 
   const existing = await prisma.user.findUnique({ where: { username } });

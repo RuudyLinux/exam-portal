@@ -25,6 +25,7 @@ import { AppException } from '../../common/errors/app-exception';
 import { paginate, skipTake } from '../../common/pagination';
 import { ScopeService } from '../rbac/scope.service';
 import { PapersService } from './papers.service';
+import { PublicationSettingsService } from './publication-settings.service';
 import { buildSnapshot, diffSnapshot, type ExamSnapshot } from './exam-snapshot';
 
 type Db = Prisma.TransactionClient | PrismaClient;
@@ -54,13 +55,17 @@ const LIST_SELECT = {
   createdAt: true,
   createdBy: { select: { id: true, fullName: true } },
   _count: { select: { eligibleStudents: true } },
+  // The latest version only: at most one is pending, and it is always the latest.
   submissions: {
-    where: { outcome: 'PENDING' },
+    orderBy: { version: 'desc' },
     take: 1,
     select: {
       version: true,
       submittedAt: true,
       submittedBy: { select: { id: true, fullName: true } },
+      outcome: true,
+      decidedAt: true,
+      decidedBy: { select: { id: true, fullName: true } },
     },
   },
 } satisfies Prisma.ExamSelect;
@@ -80,6 +85,7 @@ export class ExamsService {
     private readonly prisma: PrismaService,
     private readonly scope: ScopeService,
     private readonly papers: PapersService,
+    private readonly settings: PublicationSettingsService,
   ) {}
 
   // ── visibility and scope ─────────────────────────────────────────────────
@@ -265,7 +271,30 @@ export class ExamsService {
       this.prisma.exam.count({ where }),
     ]);
     return paginate(
-      data.map(({ submissions, ...row }) => ({ ...row, pendingSubmission: submissions[0] ?? null })),
+      data.map(({ submissions, ...row }) => {
+        const last = submissions[0];
+        return {
+          ...row,
+          pendingSubmission:
+            last?.outcome === 'PENDING'
+              ? {
+                  version: last.version,
+                  submittedAt: last.submittedAt,
+                  submittedBy: last.submittedBy,
+                }
+              : null,
+          // What the author needs to act on: returned, invalidated or rejected.
+          latestDecision:
+            last && last.outcome !== 'PENDING' && last.outcome !== 'PUBLISHED'
+              ? {
+                  version: last.version,
+                  outcome: last.outcome,
+                  decidedAt: last.decidedAt,
+                  decidedBy: last.decidedBy,
+                }
+              : null,
+        };
+      }),
       total,
       query,
     );
@@ -675,7 +704,9 @@ export class ExamsService {
   private notPublishable(problems: string[], rules: RuleCheck[], verb: string): AppException {
     return new AppException(
       ERROR_CODES.EXAM_NOT_PUBLISHABLE,
-      problems.length === 1 ? problems[0]! : `This exam cannot be ${verb}: ${problems.length} problems.`,
+      problems.length === 1
+        ? problems[0]!
+        : `This exam cannot be ${verb}: ${problems.length} problems.`,
       HttpStatus.BAD_REQUEST,
       { problems, rules },
     );
@@ -716,6 +747,27 @@ export class ExamsService {
     if (status !== wanted) {
       throw new AppException(ERROR_CODES.EXAM_LOCKED, message, HttpStatus.CONFLICT);
     }
+  }
+
+  /**
+   * With the second-admin setting on, an Admin cannot publish an exam they
+   * prepared or submitted: a different Admin must. Checked before anything
+   * changes, so a refused attempt leaves no trace but the audit log.
+   */
+  private async assertSecondApprover(
+    adminId: bigint,
+    exam: { createdById: bigint | null },
+    submittedById: bigint | null,
+  ): Promise<void> {
+    const mine = exam.createdById === adminId || submittedById === adminId;
+    if (!mine || !(await this.settings.get()).requireSecondAdmin) return;
+    throw new AppException(
+      ERROR_CODES.SECOND_APPROVER_REQUIRED,
+      exam.createdById === adminId && submittedById === null
+        ? 'A second administrator must publish exams you prepared. Submit it for publication instead.'
+        : 'A second administrator must publish this exam, because you prepared or submitted it.',
+      HttpStatus.FORBIDDEN,
+    );
   }
 
   /** Staff (or Admin) hand a finished, scheduled draft to Admin for publication. */
@@ -774,6 +826,7 @@ export class ExamsService {
           HttpStatus.CONFLICT,
         );
       }
+      await this.assertSecondApprover(adminId, exam, pending.submittedById);
       if (pending.fingerprint !== current.fingerprint) {
         const changed = diffSnapshot(pending.snapshot as unknown as ExamSnapshot, current.snapshot);
         // Recorded before refusing, so the invalidation survives the error.
@@ -798,6 +851,7 @@ export class ExamsService {
       }
     }
 
+    if (exam.status === 'DRAFT') await this.assertSecondApprover(adminId, exam, null);
     if (problems.length > 0) throw this.notPublishable(problems, rules, 'published');
 
     // Roster, status and the submission's decision change together, or not at all.
@@ -809,9 +863,16 @@ export class ExamsService {
         publishedById: adminId,
         publishedAt: new Date(),
       });
-      const decided = { outcome: 'PUBLISHED' as const, decidedById: adminId, decidedAt: new Date() };
+      const decided = {
+        outcome: 'PUBLISHED' as const,
+        decidedById: adminId,
+        decidedAt: new Date(),
+      };
       if (exam.status === 'READY_FOR_PUBLICATION') {
-        await tx.examSubmission.updateMany({ where: { examId: id, outcome: 'PENDING' }, data: decided });
+        await tx.examSubmission.updateMany({
+          where: { examId: id, outcome: 'PENDING' },
+          data: decided,
+        });
       } else {
         await tx.examSubmission.create({
           data: {
@@ -876,9 +937,10 @@ export class ExamsService {
   }
 
   /** Every submitted version of an exam, newest first. */
+  /** Newest first; each version says which groups changed since the one before. */
   async submissions(id: bigint) {
     await this.findOne(id);
-    return this.prisma.examSubmission.findMany({
+    const rows = await this.prisma.examSubmission.findMany({
       where: { examId: id },
       orderBy: { version: 'desc' },
       select: {
@@ -891,7 +953,20 @@ export class ExamsService {
         fingerprint: true,
         submittedBy: { select: { id: true, fullName: true, role: true } },
         decidedBy: { select: { id: true, fullName: true } },
+        snapshot: true,
       },
+    });
+    return rows.map(({ snapshot, ...row }, i) => {
+      const previous = rows[i + 1];
+      return {
+        ...row,
+        changedFromPrevious: previous
+          ? diffSnapshot(
+              previous.snapshot as unknown as ExamSnapshot,
+              snapshot as unknown as ExamSnapshot,
+            )
+          : null,
+      };
     });
   }
 

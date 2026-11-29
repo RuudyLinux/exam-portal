@@ -126,7 +126,7 @@ describe.skipIf(!enabled)(
         expect(r.status).toBe(201);
         expect(r.json).toMatchObject({ kind: 'MANUAL', exists: true });
         expect(r.json.sizeBytes).toBeGreaterThan(1000);
-        expect(r.json.fileName).toMatch(/^exam_portal_\d{8}T\d{6}Z_MANUAL\.dump$/);
+        expect(r.json.fileName).toMatch(/^exam_portal_\d{8}T\d{9}Z_MANUAL\.dump$/);
 
         const list = (await live.api('admin', 'GET', '/system/backups')).json;
         expect(list.some((b: any) => b.id === r.json.id && b.exists)).toBe(true);
@@ -153,6 +153,16 @@ describe.skipIf(!enabled)(
         }
         expect(readdirSync(backupDir).length).toBe(before);
         expect(await live.prisma.backup.count()).toBe(rowsBefore);
+      });
+
+      it('two backups in quick succession never share a file name or overwrite each other', async () => {
+        const a = (await live.api('admin', 'POST', '/system/backups')).json;
+        const b = (await live.api('admin', 'POST', '/system/backups')).json;
+        expect(a.fileName).not.toBe(b.fileName);
+        const list = (await live.api('admin', 'GET', '/system/backups')).json;
+        for (const id of [a.id, b.id]) {
+          expect(list.find((x: any) => x.id === id)).toMatchObject({ exists: true });
+        }
       });
 
       it('takes a pre-exam backup once per exam, and only the first time', async () => {

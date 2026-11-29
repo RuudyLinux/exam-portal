@@ -12,6 +12,7 @@ import type {
   LoginInput,
   Paginated,
   PermissionDef,
+  PublicationSettings,
   UserRole,
 } from '@exam/shared';
 import { apiDownload, apiFetch } from './api';
@@ -261,15 +262,10 @@ export const questionImageUrl = (name: string): string => `/api/v1/media/questio
 // ── examinations ────────────────────────────────────────────────────────────
 
 export type ExamStatusValue =
-  | 'DRAFT'
-  | 'READY_FOR_PUBLICATION'
-  | 'PUBLISHED'
-  | 'LIVE'
-  | 'CLOSED'
-  | 'CANCELLED'
-  | 'REJECTED';
+  'DRAFT' | 'READY_FOR_PUBLICATION' | 'PUBLISHED' | 'LIVE' | 'CLOSED' | 'CANCELLED' | 'REJECTED';
 
-export type SubmissionOutcomeValue = 'PENDING' | 'PUBLISHED' | 'RETURNED' | 'REJECTED' | 'INVALIDATED';
+export type SubmissionOutcomeValue =
+  'PENDING' | 'PUBLISHED' | 'RETURNED' | 'REJECTED' | 'INVALIDATED';
 
 /** One submitted version of an exam (publication handoff history). */
 export interface ExamSubmissionRow {
@@ -282,6 +278,8 @@ export interface ExamSubmissionRow {
   fingerprint: string;
   submittedBy: { id: string; fullName: string; role: string } | null;
   decidedBy: { id: string; fullName: string } | null;
+  /** Groups that differ from the previous version; null for the first. */
+  changedFromPrevious?: string[] | null;
 }
 
 export interface ExamListRow {
@@ -296,6 +294,13 @@ export interface ExamListRow {
   totalMarks: string;
   createdBy: { id: string; fullName: string };
   _count: { eligibleStudents: number };
+  /** The latest returned, invalidated or rejected version, for its author. */
+  latestDecision?: {
+    version: number;
+    outcome: 'RETURNED' | 'REJECTED' | 'INVALIDATED';
+    decidedAt: string | null;
+    decidedBy: { id: string; fullName: string } | null;
+  } | null;
   /** Set while the exam awaits publication review. */
   pendingSubmission?: {
     version: number;
@@ -317,6 +322,7 @@ export interface ExamRule {
 }
 
 export interface ExamDetail extends Omit<ExamListRow, 'createdBy'> {
+  createdById: string | null;
   description: string | null;
   instructions: string | null;
   maxAttempts: number;
@@ -406,6 +412,9 @@ export const exams = {
   reject: (id: string, reason: string) =>
     apiFetch<ExamDetail>(`/exams/${id}/reject`, { method: 'POST', body: { reason } }),
   submissions: (id: string) => apiFetch<ExamSubmissionRow[]>(`/exams/${id}/submissions`),
+  publicationSettings: () => apiFetch<PublicationSettings>('/system/settings/publication'),
+  setPublicationSettings: (body: PublicationSettings) =>
+    apiFetch<PublicationSettings>('/system/settings/publication', { method: 'PUT', body }),
   cancel: (id: string, reason: string) =>
     apiFetch<ExamDetail>(`/exams/${id}/cancel`, { method: 'POST', body: { reason } }),
 };
