@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { UserRole } from '@exam/shared';
+import { PERMISSION_BY_CODE, type UserRole } from '@exam/shared';
 import { PrismaService } from '../../database/prisma.service';
 
 /**
@@ -28,25 +28,33 @@ export class PermissionsService {
       }),
     ]);
 
-    const effective = new Set(rolePerms.map((rp) => rp.permission.code));
-
-    for (const o of overrides) {
-      if (o.granted) effective.add(o.permission.code);
-      else effective.delete(o.permission.code);
-    }
-
-    return [...effective].sort();
+    return PermissionsService.resolve(
+      rolePerms.map((rp) => rp.permission.code),
+      overrides.map((o) => ({ code: o.permission.code, granted: o.granted })),
+      role,
+    );
   }
 
-  /** Pure set resolution, extracted so it can be tested without a database. */
+  /**
+   * Pure set resolution, extracted so it can be tested without a database.
+   *
+   * A staff grant of an admin-only code (e.g. `exam.publish`, `exam.cancel`) is
+   * ignored even if a row for it exists: the grant screen never offers those
+   * codes, so such a row is stale or tampered with, and must not confer power.
+   */
   static resolve(
     baseline: readonly string[],
     overrides: readonly { code: string; granted: boolean }[],
+    role?: UserRole,
   ): string[] {
     const effective = new Set(baseline);
     for (const o of overrides) {
-      if (o.granted) effective.add(o.code);
-      else effective.delete(o.code);
+      if (o.granted) {
+        if (role === 'STAFF' && PERMISSION_BY_CODE.get(o.code)?.grantableToStaff !== true) continue;
+        effective.add(o.code);
+      } else {
+        effective.delete(o.code);
+      }
     }
     return [...effective].sort();
   }
