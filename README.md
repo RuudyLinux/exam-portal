@@ -73,4 +73,6 @@ pnpm test          # unit tests only
 pnpm test:e2e      # Playwright smoke tests
 ```
 
+Database integration tests run against a separate `exam_test` database, never the development one. See [docs/testing.md](docs/testing.md).
+
 `pnpm verify` is the gate every phase must pass before it is considered done.
