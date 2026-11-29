@@ -1,35 +1,63 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  PageHeader,
-  Table,
-  Td,
-  TextField,
-  Th,
-} from '../../../components/ui';
+import { GraduationCap, Upload } from 'lucide-react';
+import { Badge, Button, DataTable, PageHeader, type Column } from '../../../components/ui';
 import { students } from '../../../lib/endpoints';
+import { useDebouncedValue } from '../../../lib/useDebouncedValue';
 import { hasPermission, useSession } from '../../auth/useAuth';
 import { StudentImportDialog } from './StudentImportDialog';
 
 const PAGE_SIZE = 25;
+
+type StudentRow = Awaited<ReturnType<typeof students.list>>['data'][number];
+
+const COLUMNS: Column<StudentRow>[] = [
+  {
+    key: 'name',
+    header: 'Student',
+    cell: (s) => (
+      <div className="flex items-center gap-3">
+        <span className="bg-brand-subtle text-brand inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold">
+          {s.user.fullName.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <p className="text-ink truncate font-medium">{s.user.fullName}</p>
+          <p className="text-ink-subtle font-mono text-xs">{s.studentCode}</p>
+        </div>
+      </div>
+    ),
+  },
+  { key: 'roll', header: 'Roll no.', cell: (s) => s.rollNo ?? '—' },
+  { key: 'class', header: 'Class', cell: (s) => s.class?.name ?? '—' },
+  { key: 'batch', header: 'Batch', cell: (s) => s.batch?.name ?? '—' },
+  {
+    key: 'status',
+    header: 'Status',
+    cell: (s) => (
+      <div className="flex flex-wrap gap-1.5">
+        <Badge tone={s.user.status === 'ACTIVE' ? 'success' : 'neutral'}>
+          {s.user.status === 'ACTIVE' ? 'Active' : 'Inactive'}
+        </Badge>
+        {s.user.mustChangePassword ? <Badge tone="warning">Password reset pending</Badge> : null}
+      </div>
+    ),
+  },
+];
 
 export function StudentsPage() {
   const { user } = useSession();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [importOpen, setImportOpen] = useState(false);
+  const q = useDebouncedValue(search.trim(), 300);
 
   const query = useQuery({
-    queryKey: ['students', { search, page }],
-    queryFn: () => students.list({ q: search || undefined, page, limit: PAGE_SIZE }),
+    queryKey: ['students', { q, page }],
+    queryFn: () => students.list({ q: q || undefined, page, limit: PAGE_SIZE }),
+    placeholderData: (prev) => prev,
   });
 
   const total = query.data?.meta.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <>
@@ -42,100 +70,46 @@ export function StudentsPage() {
         }
         action={
           hasPermission(user, 'student.import') ? (
-            <Button onClick={() => setImportOpen(true)}>Import CSV</Button>
+            <Button
+              variant="gradient"
+              icon={<Upload className="h-4 w-4" />}
+              onClick={() => setImportOpen(true)}
+            >
+              Import CSV
+            </Button>
           ) : undefined
         }
       />
 
-      <div className="mb-4 max-w-xs">
-        <TextField
-          label="Search"
-          placeholder="Name, student ID or roll number"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
+      <DataTable
+        columns={COLUMNS}
+        rows={query.data?.data}
+        rowKey={(s) => s.id}
+        loading={query.isLoading}
+        error={query.isError ? 'Could not load students. Check the server connection.' : null}
+        search={{
+          value: search,
+          onChange: (v) => {
+            setSearch(v);
             setPage(1);
-          }}
-        />
-      </div>
+          },
+          placeholder: 'Name, student ID or roll number',
+        }}
+        empty={{
+          icon: <GraduationCap className="h-6 w-6" />,
+          title: 'No students found',
+          hint: q
+            ? 'No student matches that search.'
+            : 'Import a CSV or add students individually to get started.',
+        }}
+        pagination={
+          total > PAGE_SIZE
+            ? { page, limit: PAGE_SIZE, total, onPageChange: setPage }
+            : undefined
+        }
+      />
 
-      <Card>
-        {query.isLoading ? (
-          <EmptyState title="Loading students…" />
-        ) : query.isError ? (
-          <EmptyState title="Could not load students" hint="Check the server connection." />
-        ) : total === 0 ? (
-          <EmptyState
-            title="No students found"
-            hint={
-              search
-                ? 'No student matches that search.'
-                : 'Import a CSV or add students individually to get started.'
-            }
-          />
-        ) : (
-          <Table
-            head={
-              <tr>
-                <Th>Student ID</Th>
-                <Th>Name</Th>
-                <Th>Roll no.</Th>
-                <Th>Class</Th>
-                <Th>Batch</Th>
-                <Th>Status</Th>
-              </tr>
-            }
-          >
-            {query.data!.data.map((student) => (
-              <tr key={student.id} className="hover:bg-surface-muted">
-                <Td className="font-mono text-xs">{student.studentCode}</Td>
-                <Td>{student.user.fullName}</Td>
-                <Td>{student.rollNo ?? '—'}</Td>
-                <Td>{student.class?.name ?? '—'}</Td>
-                <Td>{student.batch?.name ?? '—'}</Td>
-                <Td>
-                  <Badge tone={student.user.status === 'ACTIVE' ? 'success' : 'neutral'}>
-                    {student.user.status === 'ACTIVE' ? 'Active' : 'Inactive'}
-                  </Badge>
-                  {student.user.mustChangePassword ? (
-                    <span className="ml-2">
-                      <Badge tone="warning">Password reset pending</Badge>
-                    </span>
-                  ) : null}
-                </Td>
-              </tr>
-            ))}
-          </Table>
-        )}
-      </Card>
-
-      {pageCount > 1 ? (
-        <div className="text-ink-muted mt-4 flex items-center justify-between text-sm">
-          <span>
-            Page {page} of {pageCount} · {total} students
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={page >= pageCount}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
-      {importOpen ? <StudentImportDialog onClose={() => setImportOpen(false)} /> : null}
+      <StudentImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
     </>
   );
 }

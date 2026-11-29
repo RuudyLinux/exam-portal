@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ImportPreview } from '@exam/shared';
-import { Alert, Button } from '../../../components/ui';
+import { Alert, Button, Dialog } from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import { imports } from '../../../lib/endpoints';
 
@@ -13,7 +13,7 @@ import { imports } from '../../../lib/endpoints';
  * wrong before anything is written — a half-loaded roster is far harder to
  * repair than a rejected file.
  */
-export function StudentImportDialog({ onClose }: { onClose: () => void }) {
+export function StudentImportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -36,22 +36,51 @@ export function StudentImportDialog({ onClose }: { onClose: () => void }) {
   const message = error instanceof ApiError ? error.message : error ? 'Upload failed.' : null;
   const canCommit = preview !== null && preview.errors.length === 0 && preview.validRows > 0;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Import students"
-        className="rounded-card bg-surface flex max-h-[85vh] w-full max-w-2xl flex-col"
-      >
-        <header className="border-border flex items-center justify-between border-b px-5 py-3.5">
-          <h2 className="text-ink text-sm font-semibold">Import students from CSV</h2>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            Close
-          </Button>
-        </header>
+  const close = () => {
+    setFile(null);
+    setPreview(null);
+    setCommitted(null);
+    validate.reset();
+    commit.reset();
+    onClose();
+  };
 
-        <div className="flex-1 overflow-y-auto p-5">
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => (o ? undefined : close())}
+      title="Import students"
+      description="Upload a CSV, check it, then import."
+      size="lg"
+      footer={
+        <>
+          {committed ? (
+            <Button onClick={close}>Done</Button>
+          ) : (
+            <>
+              <Button variant="secondary" onClick={close}>
+                Cancel
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={!file}
+                loading={validate.isPending}
+                onClick={() => file && validate.mutate(file)}
+              >
+                Validate
+              </Button>
+              <Button
+                disabled={!canCommit}
+                loading={commit.isPending}
+                onClick={() => file && commit.mutate(file)}
+              >
+                Import {preview ? `${preview.validRows} students` : ''}
+              </Button>
+            </>
+          )}
+        </>
+      }
+    >
           {committed ? (
             <Alert tone="success" title="Import complete">
               {committed.created} student{committed.created === 1 ? '' : 's'} created. Each one has
@@ -119,35 +148,6 @@ export function StudentImportDialog({ onClose }: { onClose: () => void }) {
               ) : null}
             </>
           )}
-        </div>
-
-        <footer className="border-border flex justify-end gap-2 border-t px-5 py-3.5">
-          {committed ? (
-            <Button onClick={onClose}>Done</Button>
-          ) : (
-            <>
-              <Button variant="secondary" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={!file}
-                loading={validate.isPending}
-                onClick={() => file && validate.mutate(file)}
-              >
-                Validate
-              </Button>
-              <Button
-                disabled={!canCommit}
-                loading={commit.isPending}
-                onClick={() => file && commit.mutate(file)}
-              >
-                Import {preview ? `${preview.validRows} students` : ''}
-              </Button>
-            </>
-          )}
-        </footer>
-      </div>
-    </div>
+    </Dialog>
   );
 }

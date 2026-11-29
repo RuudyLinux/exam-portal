@@ -1,11 +1,27 @@
 import { useQuery } from '@tanstack/react-query';
-import { Card, CardHeader, EmptyState, PageHeader, Table, Td, Th } from '../../../components/ui';
+import { BookOpen, Layers, School } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { DataTable, PageHeader, TabPanel, Tabs } from '../../../components/ui';
 import { academics } from '../../../lib/endpoints';
 
+const TABS = ['classes', 'batches', 'subjects'] as const;
+type Tab = (typeof TABS)[number];
+
 export function AcademicsPage() {
+  const [params, setParams] = useSearchParams();
+  const raw = params.get('tab');
+  const tab: Tab = (TABS as readonly string[]).includes(raw ?? '') ? (raw as Tab) : 'classes';
+
   const classes = useQuery({ queryKey: ['classes'], queryFn: academics.classes });
   const batches = useQuery({ queryKey: ['batches'], queryFn: () => academics.batches() });
   const subjects = useQuery({ queryKey: ['subjects'], queryFn: academics.subjects });
+
+  const count = (n?: number) =>
+    n === undefined ? null : (
+      <span className="bg-surface-sunken text-ink-muted rounded-full px-2 py-0.5 text-[11px] font-semibold">
+        {n}
+      </span>
+    );
 
   return (
     <>
@@ -14,98 +30,71 @@ export function AcademicsPage() {
         description="The academic structure examinations are built and assigned against."
       />
 
-      <div className="flex flex-col gap-5">
-        <Card>
-          <CardHeader title="Classes" />
-          {classes.isLoading ? (
-            <EmptyState title="Loading…" />
-          ) : (classes.data?.length ?? 0) === 0 ? (
-            <EmptyState
-              title="No classes yet"
-              hint="Classes group students by year; batches divide them further."
-            />
-          ) : (
-            <Table
-              head={
-                <tr>
-                  <Th>Name</Th>
-                  <Th>Academic year</Th>
-                  <Th>Batches</Th>
-                  <Th>Students</Th>
-                </tr>
-              }
-            >
-              {classes.data!.map((row) => (
-                <tr key={row.id}>
-                  <Td>{row.name}</Td>
-                  <Td>{row.academicYear}</Td>
-                  <Td>{row._count.batches}</Td>
-                  <Td>{row._count.students}</Td>
-                </tr>
-              ))}
-            </Table>
-          )}
-        </Card>
+      <Tabs
+        value={tab}
+        onValueChange={(v) => setParams({ tab: v }, { replace: true })}
+        items={[
+          { value: 'classes', label: 'Classes', icon: <School className="h-4 w-4" />, badge: count(classes.data?.length) },
+          { value: 'batches', label: 'Batches', icon: <Layers className="h-4 w-4" />, badge: count(batches.data?.length) },
+          { value: 'subjects', label: 'Subjects', icon: <BookOpen className="h-4 w-4" />, badge: count(subjects.data?.length) },
+        ]}
+      >
+        <TabPanel value="classes">
+          <DataTable
+            columns={[
+              { key: 'name', header: 'Name', cell: (r) => <span className="font-medium">{r.name}</span> },
+              { key: 'year', header: 'Academic year', cell: (r) => r.academicYear },
+              { key: 'batches', header: 'Batches', cell: (r) => r._count.batches },
+              { key: 'students', header: 'Students', cell: (r) => r._count.students },
+            ]}
+            rows={classes.data}
+            rowKey={(r) => String(r.id)}
+            loading={classes.isLoading}
+            empty={{
+              icon: <School className="h-6 w-6" />,
+              title: 'No classes yet',
+              hint: 'Classes group students by year; batches divide them further.',
+            }}
+          />
+        </TabPanel>
 
-        <Card>
-          <CardHeader title="Batches" />
-          {batches.isLoading ? (
-            <EmptyState title="Loading…" />
-          ) : (batches.data?.length ?? 0) === 0 ? (
-            <EmptyState title="No batches yet" hint="Staff are assigned to batches, not classes." />
-          ) : (
-            <Table
-              head={
-                <tr>
-                  <Th>Batch</Th>
-                  <Th>Class</Th>
-                  <Th>Students</Th>
-                </tr>
-              }
-            >
-              {batches.data!.map((row) => (
-                <tr key={row.id}>
-                  <Td>{row.name}</Td>
-                  <Td>{row.class.name}</Td>
-                  <Td>{row._count.students}</Td>
-                </tr>
-              ))}
-            </Table>
-          )}
-        </Card>
+        <TabPanel value="batches">
+          <DataTable
+            columns={[
+              { key: 'name', header: 'Batch', cell: (r) => <span className="font-medium">{r.name}</span> },
+              { key: 'class', header: 'Class', cell: (r) => r.class.name },
+              { key: 'students', header: 'Students', cell: (r) => r._count.students },
+            ]}
+            rows={batches.data}
+            rowKey={(r) => String(r.id)}
+            loading={batches.isLoading}
+            empty={{
+              icon: <Layers className="h-6 w-6" />,
+              title: 'No batches yet',
+              hint: 'Staff are assigned to batches, not classes.',
+            }}
+          />
+        </TabPanel>
 
-        <Card>
-          <CardHeader title="Subjects" />
-          {subjects.isLoading ? (
-            <EmptyState title="Loading…" />
-          ) : (subjects.data?.length ?? 0) === 0 ? (
-            <EmptyState
-              title="No subjects yet"
-              hint="Questions and exam blueprints are organised by subject."
-            />
-          ) : (
-            <Table
-              head={
-                <tr>
-                  <Th>Code</Th>
-                  <Th>Name</Th>
-                  <Th>Chapters</Th>
-                  <Th>Questions</Th>
-                </tr>
-              }
-            >
-              {subjects.data!.map((row) => (
-                <tr key={row.id}>
-                  <Td className="font-mono text-xs">{row.code}</Td>
-                  <Td>{row.name}</Td>
-                  <Td>{row._count.chapters}</Td>
-                  <Td>{row._count.questions}</Td>
-                </tr>
-              ))}
-            </Table>
-          )}
-        </Card>
-      </div>
+        <TabPanel value="subjects">
+          <DataTable
+            columns={[
+              { key: 'code', header: 'Code', cell: (r) => <span className="font-mono text-xs">{r.code}</span> },
+              { key: 'name', header: 'Name', cell: (r) => <span className="font-medium">{r.name}</span> },
+              { key: 'chapters', header: 'Chapters', cell: (r) => r._count.chapters },
+              { key: 'questions', header: 'Questions', cell: (r) => r._count.questions },
+            ]}
+            rows={subjects.data}
+            rowKey={(r) => String(r.id)}
+            loading={subjects.isLoading}
+            empty={{
+              icon: <BookOpen className="h-6 w-6" />,
+              title: 'No subjects yet',
+              hint: 'Questions and exam blueprints are organised by subject.',
+            }}
+          />
+        </TabPanel>
+      </Tabs>
     </>
   );
 }
