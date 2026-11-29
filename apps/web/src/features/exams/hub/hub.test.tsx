@@ -196,6 +196,12 @@ describe('exam hub routing', () => {
     expect(await screen.findByText('monitor body 5')).toBeInTheDocument();
   });
 
+  it('old monitor URL of a finished exam lands on its results', async () => {
+    get.mockResolvedValue(exam('CLOSED'));
+    renderAt('/admin/monitoring/5');
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/exams/5/results'));
+  });
+
   it('old results and analytics URLs redirect', async () => {
     get.mockResolvedValue(exam('CLOSED'));
     renderAt('/staff/results/5');

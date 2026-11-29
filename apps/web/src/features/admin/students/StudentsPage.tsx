@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { GraduationCap, Upload } from 'lucide-react';
@@ -48,9 +48,17 @@ const COLUMNS: Column<StudentRow>[] = [
 export function StudentsPage() {
   const { user } = useSession();
   const [params] = useSearchParams();
-  // The command palette links here with ?q= to land on one student.
-  const [search, setSearch] = useState(() => params.get('q') ?? '');
+  // The command palette links here with ?q= to land on one student — also
+  // when this page is already open, so follow the URL, not just its first value.
+  const urlQ = params.get('q');
+  const [search, setSearch] = useState(() => urlQ ?? '');
   const [page, setPage] = useState(1);
+  useEffect(() => {
+    if (urlQ !== null) {
+      setSearch(urlQ);
+      setPage(1);
+    }
+  }, [urlQ]);
   const [importOpen, setImportOpen] = useState(false);
   const q = useDebouncedValue(search.trim(), 300);
 

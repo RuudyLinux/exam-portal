@@ -2,7 +2,8 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router-dom';
+import { act } from '@testing-library/react';
 import type { AuthenticatedUser } from '@exam/shared';
 
 import { StudentsPage } from './students/StudentsPage';
@@ -103,6 +104,26 @@ describe('StudentsPage', () => {
     wrap(<StudentsPage />);
     await userEvent.click(screen.getByRole('button', { name: /Import CSV/ }));
     expect(await screen.findByRole('dialog', { name: /Import students/i })).toBeInTheDocument();
+  });
+
+  it('follows ?q= when it changes while the page is open', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const router = createMemoryRouter([{ path: '/admin/students', element: <StudentsPage /> }], {
+      initialEntries: ['/admin/students?q=S1'],
+    });
+    render(
+      <QueryClientProvider client={qc}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(studentList).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'S1' })),
+    );
+    await act(() => router.navigate('/admin/students?q=S2'));
+    await waitFor(() =>
+      expect(studentList).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'S2' })),
+    );
+    expect(screen.getByPlaceholderText(/Name, student ID/)).toHaveValue('S2');
   });
 
   it('hides import without permission', async () => {

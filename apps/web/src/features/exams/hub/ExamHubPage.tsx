@@ -103,9 +103,11 @@ export function ExamHubPage() {
 
   const e = exam.data;
   const tabs = visibleHubTabs(e, can);
-  // Unknown or not-permitted tab: fall back to the overview, never a blank page.
+  // Unknown or not-permitted tab: fall back, never a blank page. A finished
+  // exam's monitor (e.g. an old bookmark) is best answered by its results.
   if (!isHubTab(tab) || !tabs.includes(tab)) {
-    return <Navigate to={`${base}/${e.id}/overview`} replace />;
+    const fallback: HubTab = tab === 'monitor' && tabs.includes('results') ? 'results' : 'overview';
+    return <Navigate to={`${base}/${e.id}/${fallback}`} replace />;
   }
 
   const isDraft = e.status === 'DRAFT';
