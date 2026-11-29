@@ -133,7 +133,9 @@ describe('exam runner', () => {
     expect(await screen.findByText('Question body 1')).toBeInTheDocument();
     expect(screen.getByRole('timer').textContent).toMatch(/^(01:00:00|00:59:\d\d)$/);
     expect(screen.getByText('Option 1.0')).toBeInTheDocument();
-    expect(paletteState(1)).toHaveAccessibleName(/Not Answered/);
+    // The first visit lands in an effect after the paper paints; under load
+    // the paper can be found before that effect commits.
+    await waitFor(() => expect(paletteState(1)).toHaveAccessibleName(/Not Answered/));
     expect(paletteState(2)).toHaveAccessibleName(/Not Visited/);
   });
 
