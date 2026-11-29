@@ -167,7 +167,6 @@ Drop the load database afterwards. Sessions are minted directly, so sign-in limi
 These need real hardware and people, and have **not** been done:
 
 - A real Safe Exam Browser on lab machines, with the exact Config Key and Browser Exam Key from SEB's tools.
-- The Docker images and compose files (never built here).
 - The k6 run on separate machines.
 - Pulling the power on the real server.
 - A dry-run mock exam with at least 30 real students on lab computers. The roadmap's final gate is exactly
