@@ -4,7 +4,7 @@ import { Sparkline } from './Display';
 
 export { Button, type ButtonProps } from './Button';
 export { TextField, SelectField, TextareaField, CheckboxField, Switch } from './Field';
-export { Dialog, type DialogProps } from './Dialog';
+export { Dialog, DialogFrame, type DialogProps } from './Dialog';
 export { Drawer, type DrawerProps } from './Drawer';
 export { Tabs, TabPanel, type TabItem } from './Tabs';
 export { Menu, type MenuEntry, type MenuAction } from './Menu';

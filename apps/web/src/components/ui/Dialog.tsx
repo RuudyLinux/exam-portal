@@ -10,6 +10,42 @@ const SIZES = {
   xl: 'max-w-4xl',
 } as const;
 
+/**
+ * Modal chrome only (overlay, focus trap, Esc, labelled) for content that
+ * renders its own header and footer — e.g. a large editor form.
+ */
+export function DialogFrame({
+  open,
+  onOpenChange,
+  label,
+  className,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px]" />
+        <RadixDialog.Content
+          aria-describedby={undefined}
+          className={cn(
+            'bg-surface border-border shadow-pop rounded-card fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border focus:outline-none',
+            className,
+          )}
+        >
+          <RadixDialog.Title className="sr-only">{label}</RadixDialog.Title>
+          {children}
+        </RadixDialog.Content>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
+}
+
 export interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;

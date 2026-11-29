@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ImportPreview } from '@exam/shared';
-import { Alert, Button } from '../../components/ui';
+import { Alert, Button, Dialog } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { questions } from '../../lib/endpoints';
 
@@ -34,21 +34,41 @@ export function QuestionImportDialog({ onClose }: { onClose: () => void }) {
   const canCommit = preview !== null && preview.errors.length === 0 && preview.validRows > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Import questions"
-        className="rounded-card bg-surface flex max-h-[85vh] w-full max-w-3xl flex-col"
-      >
-        <header className="border-border flex items-center justify-between border-b px-5 py-3.5">
-          <h2 className="text-ink text-sm font-semibold">Import questions from ZIP</h2>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            Close
-          </Button>
-        </header>
-
-        <div className="flex-1 overflow-y-auto p-5">
+    <Dialog
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      title="Import questions"
+      description="Upload a ZIP, check it, then import as drafts."
+      size="lg"
+      footer={
+        <>
+          {committed ? (
+            <Button onClick={onClose}>Done</Button>
+          ) : (
+            <>
+              <Button variant="secondary" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={!file}
+                loading={validate.isPending}
+                onClick={() => file && validate.mutate(file)}
+              >
+                Validate
+              </Button>
+              <Button
+                disabled={!canCommit}
+                loading={commit.isPending}
+                onClick={() => file && commit.mutate(file)}
+              >
+                Import {preview ? `${preview.validRows} questions` : ''}
+              </Button>
+            </>
+          )}
+        </>
+      }
+    >
           {committed ? (
             <Alert tone="success" title="Import complete">
               {committed.created} question{committed.created === 1 ? '' : 's'} added as drafts.
@@ -120,35 +140,6 @@ export function QuestionImportDialog({ onClose }: { onClose: () => void }) {
               ) : null}
             </>
           )}
-        </div>
-
-        <footer className="border-border flex justify-end gap-2 border-t px-5 py-3.5">
-          {committed ? (
-            <Button onClick={onClose}>Done</Button>
-          ) : (
-            <>
-              <Button variant="secondary" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={!file}
-                loading={validate.isPending}
-                onClick={() => file && validate.mutate(file)}
-              >
-                Validate
-              </Button>
-              <Button
-                disabled={!canCommit}
-                loading={commit.isPending}
-                onClick={() => file && commit.mutate(file)}
-              >
-                Import {preview ? `${preview.validRows} questions` : ''}
-              </Button>
-            </>
-          )}
-        </footer>
-      </div>
-    </div>
+    </Dialog>
   );
 }

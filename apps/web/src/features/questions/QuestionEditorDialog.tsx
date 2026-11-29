@@ -8,7 +8,7 @@ import {
   optionProblems,
   type QuestionType,
 } from '@exam/shared';
-import { Alert, Button, SelectField, TextField } from '../../components/ui';
+import { Alert, Button, DialogFrame, SelectField, TextField } from '../../components/ui';
 import { RichText } from '../../components/RichText';
 import { ApiError } from '../../lib/api';
 import {
@@ -96,13 +96,12 @@ export function QuestionEditorDialog({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={questionId ? 'Edit question' : 'New question'}
-        className="rounded-card bg-surface flex max-h-[92vh] w-full max-w-6xl flex-col"
-      >
+    <DialogFrame
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      label={questionId ? 'Edit question' : 'New question'}
+      className="max-w-6xl"
+    >
         {questionId && detail.isLoading ? (
           <div className="text-ink-muted p-8 text-sm">Loading question…</div>
         ) : questionId && !detail.data ? (
@@ -122,8 +121,7 @@ export function QuestionEditorDialog({
             onClose={onClose}
           />
         )}
-      </div>
-    </div>
+    </DialogFrame>
   );
 }
 
@@ -224,7 +222,7 @@ function EditorForm({
   return (
     <>
       <header className="border-border flex items-center justify-between border-b px-5 py-3.5">
-        <h2 className="text-ink text-sm font-semibold">
+        <h2 className="font-display text-ink text-base font-bold">
           {questionId ? 'Edit question' : 'New question'}
           {status ? <span className="text-ink-subtle ml-2 font-normal">({status})</span> : null}
         </h2>
@@ -490,7 +488,7 @@ function EditorForm({
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button loading={save.isPending} onClick={submit}>
+        <Button variant="gradient" loading={save.isPending} onClick={submit}>
           {questionId ? 'Save changes' : 'Create draft'}
         </Button>
       </footer>
