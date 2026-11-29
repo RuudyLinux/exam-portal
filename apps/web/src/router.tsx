@@ -3,7 +3,8 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 
 import { PlaceholderPage } from './components/PlaceholderPage';
 import { RequireAuth } from './components/RequireAuth';
-import { ADMIN_NAV, DashboardLayout, STAFF_NAV, STUDENT_NAV } from './layouts/DashboardLayout';
+import { AppShell } from './layouts/AppShell';
+import { ADMIN_NAV, STAFF_NAV, STUDENT_NAV } from './layouts/nav';
 import { AdminLoginPage, StaffLoginPage, StudentLoginPage } from './features/auth/LoginPage';
 import { ChangePasswordPage } from './features/auth/ChangePasswordPage';
 import { AdminDashboard } from './features/admin/dashboard/AdminDashboard';
@@ -62,7 +63,7 @@ const router = createBrowserRouter([
     path: '/admin',
     element: (
       <RequireAuth role="ADMIN">
-        <DashboardLayout title="Administrator" nav={ADMIN_NAV} />
+        <AppShell portal="admin" nav={ADMIN_NAV} />
       </RequireAuth>
     ),
     children: [
@@ -89,7 +90,7 @@ const router = createBrowserRouter([
     path: '/staff',
     element: (
       <RequireAuth role="STAFF">
-        <DashboardLayout title="Staff" nav={STAFF_NAV} />
+        <AppShell portal="staff" nav={STAFF_NAV} />
       </RequireAuth>
     ),
     children: [
@@ -113,7 +114,7 @@ const router = createBrowserRouter([
     path: '/student',
     element: (
       <RequireAuth role="STUDENT">
-        <DashboardLayout title="Student" nav={STUDENT_NAV} />
+        <AppShell portal="student" nav={STUDENT_NAV} />
       </RequireAuth>
     ),
     children: [
