@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { GraduationCap, Upload } from 'lucide-react';
 import { Badge, Button, DataTable, PageHeader, type Column } from '../../../components/ui';
@@ -46,7 +47,9 @@ const COLUMNS: Column<StudentRow>[] = [
 
 export function StudentsPage() {
   const { user } = useSession();
-  const [search, setSearch] = useState('');
+  const [params] = useSearchParams();
+  // The command palette links here with ?q= to land on one student.
+  const [search, setSearch] = useState(() => params.get('q') ?? '');
   const [page, setPage] = useState(1);
   const [importOpen, setImportOpen] = useState(false);
   const q = useDebouncedValue(search.trim(), 300);

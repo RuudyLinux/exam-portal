@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Drawer } from '../components/ui';
 import { useSession } from '../features/auth/useAuth';
 import { cn } from '../lib/cn';
+import { CommandPalette } from '../features/command/CommandPalette';
+import { useCommandHotkey } from '../features/command/useCommandHotkey';
 import { MobileTabBar } from './MobileTabBar';
 import { filterNav, type NavGroup, type Portal } from './nav';
 import { Brand, NavList, Sidebar } from './Sidebar';
@@ -35,7 +37,8 @@ export function AppShell({ portal, nav }: { portal: Portal; nav: NavGroup[] }) {
   const groups = filterNav(nav, user);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [navOpen, setNavOpen] = useState(false);
-  const [, setSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  useCommandHotkey(useCallback(() => setSearchOpen(true), []));
 
   const toggle = () => {
     setCollapsed((c) => {
@@ -75,6 +78,8 @@ export function AppShell({ portal, nav }: { portal: Portal; nav: NavGroup[] }) {
       </div>
 
       {isStudent ? <MobileTabBar groups={groups} /> : null}
+
+      <CommandPalette portal={portal} nav={nav} open={searchOpen} onOpenChange={setSearchOpen} />
 
       {isStudent ? null : (
         <Drawer
