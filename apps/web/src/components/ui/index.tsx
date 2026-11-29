@@ -72,14 +72,12 @@ export function StatCard({
 }) {
   return (
     <Card className="group relative overflow-hidden px-5 py-4">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-ink-muted text-sm font-medium">{label}</p>
-        {icon ? (
-          <span className="bg-brand-subtle text-brand inline-flex h-8 w-8 items-center justify-center rounded-lg">
-            {icon}
-          </span>
-        ) : null}
-      </div>
+      {icon ? (
+        <span className="bg-brand-subtle text-brand absolute top-4 right-4 inline-flex h-8 w-8 items-center justify-center rounded-lg">
+          {icon}
+        </span>
+      ) : null}
+      <p className={cn('text-ink-muted text-sm font-medium', icon && 'pr-10')}>{label}</p>
       <p
         className={cn(
           'font-display mt-1 text-2xl font-extrabold tabular-nums',
