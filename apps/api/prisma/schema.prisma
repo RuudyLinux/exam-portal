@@ -66,12 +66,25 @@ enum ExamType {
 
 enum ExamStatus {
   DRAFT
+  READY_FOR_PUBLICATION
   PUBLISHED
   LIVE
   CLOSED
   CANCELLED
+  REJECTED
 
   @@map("exam_status")
+}
+
+/// What happened to one submitted version of an exam (see ExamSubmission).
+enum SubmissionOutcome {
+  PENDING
+  PUBLISHED
+  RETURNED
+  REJECTED
+  INVALIDATED
+
+  @@map("submission_outcome")
 }
 
 enum ResultVisibility {
@@ -160,6 +173,8 @@ model User {
   questionsReviewed Question[]       @relation("QuestionReviewedBy")
   examsCreated      Exam[]           @relation("ExamCreatedBy")
   examsPublished    Exam[]           @relation("ExamPublishedBy")
+  examSubmissions   ExamSubmission[]  @relation("ExamSubmittedBy")
+  examDecisions     ExamSubmission[]  @relation("ExamSubmissionDecidedBy")
   sessionsSubmitted ExamSession[]    @relation("SessionSubmittedBy")
   eventsReviewed    SecurityEvent[]  @relation("SecurityEventReviewer")
   settingsUpdated   SystemSetting[]
@@ -474,9 +489,36 @@ model Exam {
   keyOverrides     ExamKeyOverride[]
   exportJobs       ExportJob[]
   securityEvents   SecurityEvent[]
+  submissions      ExamSubmission[]
 
   @@index([status, windowStart, windowEnd])
   @@map("exams")
+}
+
+/// One version of an exam submitted for publication. `snapshot` is the canonical
+/// exam content at submission and `fingerprint` its sha256; Admin can publish only
+/// while the exam still matches it. Rows are never deleted (DELETE/TRUNCATE revoked
+/// from the app role); the decision is written onto the row.
+model ExamSubmission {
+  id            BigInt            @id @default(autoincrement())
+  examId        BigInt            @map("exam_id")
+  version       Int
+  submittedById BigInt?           @map("submitted_by")
+  submittedAt   DateTime          @default(now()) @map("submitted_at") @db.Timestamptz
+  snapshot      Json
+  fingerprint   String            @db.Char(64)
+  outcome       SubmissionOutcome @default(PENDING)
+  decidedById   BigInt?           @map("decided_by")
+  decidedAt     DateTime?         @map("decided_at") @db.Timestamptz
+  decisionNote  String?           @map("decision_note")
+
+  exam        Exam  @relation(fields: [examId], references: [id], onDelete: Restrict)
+  submittedBy User? @relation("ExamSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  decidedBy   User? @relation("ExamSubmissionDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@unique([examId, version])
+  @@index([outcome, submittedAt])
+  @@map("exam_submissions")
 }
 
 /// How a paper is composed. The randomizer draws `questionCount` per rule.
