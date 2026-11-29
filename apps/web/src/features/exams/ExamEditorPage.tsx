@@ -104,8 +104,17 @@ const fromExam = (e: ExamDetail): FormState => ({
   })),
 });
 
-export function ExamEditorPage() {
-  const { id } = useParams<{ id: string }>();
+export function ExamEditorPage({
+  examId,
+  embedded = false,
+}: {
+  /** Set when hosted inside the exam hub; otherwise read from the route. */
+  examId?: string;
+  /** Inside the hub: no page header or step rail, the hub provides those. */
+  embedded?: boolean;
+} = {}) {
+  const params = useParams<{ id: string }>();
+  const id = examId ?? params.id;
   const base = useExamBase();
   const existing = useQuery({
     queryKey: ['exam', id],
@@ -130,6 +139,7 @@ export function ExamEditorPage() {
       examId={id}
       initial={existing.data ? fromExam(existing.data) : blank()}
       base={base}
+      embedded={embedded}
     />
   );
 }
@@ -138,10 +148,12 @@ function EditorForm({
   examId,
   initial,
   base,
+  embedded,
 }: {
   examId?: string;
   initial: FormState;
   base: string;
+  embedded: boolean;
 }) {
   const { user } = useSession();
   const navigate = useNavigate();
@@ -194,7 +206,7 @@ function EditorForm({
     onSuccess: (exam) => {
       void queryClient.invalidateQueries({ queryKey: ['exams'] });
       void queryClient.invalidateQueries({ queryKey: ['exam', exam.id] });
-      navigate(`${base}/${exam.id}`);
+      navigate(`${base}/${exam.id}/overview`);
     },
   });
 
@@ -207,13 +219,17 @@ function EditorForm({
 
   return (
     <>
-      <PageHeader
-        title={examId ? 'Edit draft exam' : 'New exam'}
-        description="Define the exam, then build its paper from the question bank."
-      />
+      {embedded ? null : (
+        <PageHeader
+          title={examId ? 'Edit draft exam' : 'New exam'}
+          description="Define the exam, then build its paper from the question bank."
+        />
+      )}
 
+      <div className={embedded ? '' : 'grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)]'}>
+      {embedded ? null : <StepRail />}
       <div className="flex flex-col gap-5">
-        <Card>
+        <Card className="scroll-mt-24" id="step-details">
           <CardHeader title="Details" />
           <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
             <TextField
@@ -281,7 +297,7 @@ function EditorForm({
           </div>
         </Card>
 
-        <Card>
+        <Card className="scroll-mt-24" id="step-marking">
           <CardHeader title="Marking" />
           <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-4">
             <TextField
@@ -318,7 +334,7 @@ function EditorForm({
           </div>
         </Card>
 
-        <Card>
+        <Card className="scroll-mt-24" id="step-paper">
           <CardHeader title="Paper blueprint" />
           <div className="p-5">
             <BlueprintBuilder
@@ -334,7 +350,7 @@ function EditorForm({
           </div>
         </Card>
 
-        <Card>
+        <Card className="scroll-mt-24" id="step-behaviour">
           <CardHeader title="Behaviour and results" />
           <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
             <SelectField
@@ -387,14 +403,45 @@ function EditorForm({
         ) : null}
 
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => navigate(examId ? `${base}/${examId}` : base)}>
+          <Button variant="secondary" onClick={() => navigate(examId ? `${base}/${examId}/overview` : base)}>
             Cancel
           </Button>
-          <Button loading={save.isPending} onClick={submit}>
+          <Button variant="gradient" loading={save.isPending} onClick={submit}>
             {examId ? 'Save changes' : 'Create draft'}
           </Button>
         </div>
       </div>
+      </div>
     </>
+  );
+}
+
+const STEPS = [
+  { id: 'details', label: 'Details' },
+  { id: 'marking', label: 'Marking' },
+  { id: 'paper', label: 'Paper' },
+  { id: 'behaviour', label: 'Behaviour & results' },
+];
+
+/** Jump links down the form; the form itself stays one page and one save. */
+function StepRail() {
+  return (
+    <nav aria-label="Exam setup steps" className="hidden lg:block">
+      <ol className="sticky top-24 flex flex-col gap-1">
+        {STEPS.map((step, i) => (
+          <li key={step.id}>
+            <a
+              href={`#step-${step.id}`}
+              className="text-ink-muted hover:bg-surface hover:text-ink rounded-control flex items-center gap-3 px-3 py-2 text-sm font-medium transition-colors duration-150"
+            >
+              <span className="bg-brand-subtle text-brand inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold">
+                {i + 1}
+              </span>
+              {step.label}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }

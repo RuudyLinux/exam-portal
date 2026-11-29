@@ -21,9 +21,17 @@ export {
 export { Skeleton, StatusPill, Sparkline, IconBadge } from './Display';
 export { EmptyState } from './EmptyState';
 
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function Card({
+  children,
+  className = '',
+  id,
+}: {
+  children: ReactNode;
+  className?: string;
+  id?: string;
+}) {
   return (
-    <div className={cn('rounded-card border-border bg-surface shadow-card border', className)}>
+    <div id={id} className={cn('rounded-card border-border bg-surface shadow-card border', className)}>
       {children}
     </div>
   );

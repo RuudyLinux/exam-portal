@@ -1,19 +1,17 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router-dom';
+import { CalendarDays, ClipboardList, Plus, Users } from 'lucide-react';
 import {
-  Badge,
   Button,
-  Card,
-  EmptyState,
+  DataTable,
   PageHeader,
-  SelectField,
-  Table,
-  Td,
-  TextField,
-  Th,
+  StatusPill,
+  Tabs,
+  type Column,
 } from '../../components/ui';
-import { exams, type ExamStatusValue } from '../../lib/endpoints';
+import { exams, type ExamListRow, type ExamStatusValue } from '../../lib/endpoints';
+import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { hasPermission, useSession } from '../auth/useAuth';
 
 const PAGE_SIZE = 20;
@@ -47,15 +45,60 @@ export function ExamsPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
+  const q = useDebouncedValue(search.trim(), 300);
 
   const list = useQuery({
-    queryKey: ['exams', { search, status, page }],
+    queryKey: ['exams', { q, status, page }],
     queryFn: () =>
-      exams.list({ q: search || undefined, status: status || undefined, page, limit: PAGE_SIZE }),
+      exams.list({ q: q || undefined, status: status || undefined, page, limit: PAGE_SIZE }),
+    placeholderData: (prev) => prev,
   });
 
   const total = list.data?.meta.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const columns: Column<ExamListRow>[] = [
+    {
+      key: 'exam',
+      header: 'Exam',
+      cell: (e) => (
+        <div className="min-w-0">
+          <Link
+            className="text-ink hover:text-brand font-semibold transition-colors"
+            to={`${base}/${e.id}`}
+          >
+            {e.name}
+          </Link>
+          <span className="text-ink-subtle block text-xs">
+            {e.durationMinutes} min · by {e.createdBy.fullName}
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: 'window',
+      header: 'Window',
+      cell: (e) => (
+        <span className="text-ink-muted inline-flex items-center gap-1.5 text-xs whitespace-nowrap">
+          <CalendarDays className="h-3.5 w-3.5" />
+          {formatWindow(e.windowStart, e.windowEnd)}
+        </span>
+      ),
+    },
+    { key: 'questions', header: 'Questions', className: 'tabular-nums', cell: (e) => e.totalQuestions },
+    { key: 'marks', header: 'Marks', className: 'tabular-nums', cell: (e) => Number(e.totalMarks) },
+    {
+      key: 'students',
+      header: 'Students',
+      className: 'tabular-nums',
+      cell: (e) => (
+        <span className="inline-flex items-center gap-1.5">
+          <Users className="text-ink-subtle h-3.5 w-3.5" />
+          {e._count.eligibleStudents}
+        </span>
+      ),
+    },
+    { key: 'status', header: 'Status', cell: (e) => <StatusPill status={e.status} /> },
+  ];
 
   return (
     <>
@@ -69,110 +112,54 @@ export function ExamsPage() {
         action={
           hasPermission(user, 'exam.create') ? (
             <Link to={`${base}/new`}>
-              <Button>New exam</Button>
+              <Button variant="gradient" icon={<Plus className="h-4 w-4" />}>
+                New exam
+              </Button>
             </Link>
           ) : undefined
         }
       />
 
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <TextField
-          label="Search"
-          placeholder="Exam name"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-        />
-        <SelectField
-          label="Status"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">Any</option>
-          {(['DRAFT', 'PUBLISHED', 'LIVE', 'CLOSED', 'CANCELLED'] as const).map((s) => (
-            <option key={s} value={s}>
-              {titleCase(s)}
-            </option>
-          ))}
-        </SelectField>
-      </div>
+      <Tabs
+        value={status || 'ALL'}
+        onValueChange={(v) => {
+          setStatus(v === 'ALL' ? '' : v);
+          setPage(1);
+        }}
+        items={[
+          { value: 'ALL', label: 'All' },
+          ...(['DRAFT', 'PUBLISHED', 'LIVE', 'CLOSED', 'CANCELLED'] as const).map((s) => ({
+            value: s,
+            label: titleCase(s),
+          })),
+        ]}
+      >
+        {null}
+      </Tabs>
 
-      <Card>
-        {list.isLoading ? (
-          <EmptyState title="Loading exams…" />
-        ) : list.isError ? (
-          <EmptyState title="Could not load exams" hint="Check the server connection." />
-        ) : total === 0 ? (
-          <EmptyState
-            title="No exams found"
-            hint={search || status ? 'Nothing matches these filters.' : 'Create your first exam.'}
-          />
-        ) : (
-          <Table
-            head={
-              <tr>
-                <Th>Exam</Th>
-                <Th>Window</Th>
-                <Th>Questions</Th>
-                <Th>Marks</Th>
-                <Th>Students</Th>
-                <Th>Status</Th>
-              </tr>
-            }
-          >
-            {list.data!.data.map((e) => (
-              <tr key={e.id} className="hover:bg-surface-muted">
-                <Td>
-                  <Link className="text-brand font-medium underline" to={`${base}/${e.id}`}>
-                    {e.name}
-                  </Link>
-                  <span className="text-ink-subtle block text-xs">
-                    {e.durationMinutes} min · by {e.createdBy.fullName}
-                  </span>
-                </Td>
-                <Td className="text-xs">{formatWindow(e.windowStart, e.windowEnd)}</Td>
-                <Td className="tabular-nums">{e.totalQuestions}</Td>
-                <Td className="tabular-nums">{Number(e.totalMarks)}</Td>
-                <Td className="tabular-nums">{e._count.eligibleStudents}</Td>
-                <Td>
-                  <Badge tone={STATUS_TONE[e.status]}>{titleCase(e.status)}</Badge>
-                </Td>
-              </tr>
-            ))}
-          </Table>
-        )}
-      </Card>
-
-      {pageCount > 1 ? (
-        <div className="text-ink-muted mt-4 flex items-center justify-between text-sm">
-          <span>
-            Page {page} of {pageCount} · {total} exams
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={page >= pageCount}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      ) : null}
+      <DataTable
+        columns={columns}
+        rows={list.data?.data}
+        rowKey={(e) => e.id}
+        loading={list.isLoading}
+        error={list.isError ? 'Could not load exams. Check the server connection.' : null}
+        search={{
+          value: search,
+          onChange: (v) => {
+            setSearch(v);
+            setPage(1);
+          },
+          placeholder: 'Exam name',
+        }}
+        empty={{
+          icon: <ClipboardList className="h-6 w-6" />,
+          title: 'No exams found',
+          hint: q || status ? 'Nothing matches these filters.' : 'Create your first exam.',
+        }}
+        pagination={
+          total > PAGE_SIZE ? { page, limit: PAGE_SIZE, total, onPageChange: setPage } : undefined
+        }
+      />
     </>
   );
 }
