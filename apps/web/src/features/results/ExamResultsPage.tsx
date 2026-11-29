@@ -1,20 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  CardHeader,
-  EmptyState,
-  PageHeader,
-  StatCard,
-  Table,
-  Td,
-  TextField,
-  Th,
-} from '../../components/ui';
+import { Alert, Badge, Button, Card, CardHeader, DialogFrame, EmptyState, PageHeader, StatCard, Table, Td, TextField, Th } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { results, type ExamResultsPayload, type ResultRow } from '../../lib/endpoints';
 import { hasPermission, useSession } from '../auth/useAuth';
@@ -309,13 +296,12 @@ function ReevaluateDialog({
     onSuccess: onDone,
   });
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Re-evaluate exam"
-        className="rounded-card bg-surface w-full max-w-md p-5"
-      >
+    <DialogFrame
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      label="Re-evaluate exam"
+      className="max-w-md p-5"
+    >
         <h2 className="text-ink mb-1 text-sm font-semibold">Re-evaluate every result?</h2>
         <p className="text-ink-muted mb-4 text-sm">
           Scores are recomputed from each student&apos;s paper using the current rules and any
@@ -352,8 +338,7 @@ function ReevaluateDialog({
             </Button>
           )}
         </div>
-      </div>
-    </div>
+    </DialogFrame>
   );
 }
 

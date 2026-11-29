@@ -19,21 +19,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import {
-  Alert,
-  Button,
-  Card,
-  CardHeader,
-  EmptyState,
-  Skeleton,
-  StatusPill,
-  TabPanel,
-  Tabs,
-  Table,
-  Td,
-  TextField,
-  Th,
-} from '../../../components/ui';
+import { Alert, Button, Card, CardHeader, DialogFrame, EmptyState, Skeleton, StatusPill, TabPanel, Table, Tabs, Td, TextField, Th } from '../../../components/ui';
 import { RichText } from '../../../components/RichText';
 import { ApiError } from '../../../lib/api';
 import {
@@ -668,13 +654,12 @@ function renderClassPicker(
 
 function PreviewDialog({ preview, onClose }: { preview: ExamPreview; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Paper preview"
-        className="rounded-card bg-surface flex max-h-[90vh] w-full max-w-3xl flex-col"
-      >
+    <DialogFrame
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      label="Paper preview"
+      className="max-h-[90vh] max-w-3xl"
+    >
         <header className="border-border flex items-center justify-between border-b px-5 py-3.5">
           <div>
             <h2 className="text-ink text-sm font-semibold">Sample paper</h2>
@@ -715,8 +700,7 @@ function PreviewDialog({ preview, onClose }: { preview: ExamPreview; onClose: ()
             </li>
           ))}
         </ol>
-      </div>
-    </div>
+    </DialogFrame>
   );
 }
 
@@ -732,13 +716,12 @@ function CancelDialog({
   const [reason, setReason] = useState('');
   const cancel = useMutation({ mutationFn: () => exams.cancel(examId, reason), onSuccess: onDone });
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Cancel exam"
-        className="rounded-card bg-surface w-full max-w-md p-5"
-      >
+    <DialogFrame
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      label="Cancel exam"
+      className="max-w-md p-5"
+    >
         <h2 className="text-ink mb-1 text-sm font-semibold">Cancel this exam?</h2>
         <p className="text-ink-muted mb-4 text-sm">
           Students will no longer be able to start it. This cannot be undone, and the reason is
@@ -768,7 +751,6 @@ function CancelDialog({
             Cancel exam
           </Button>
         </div>
-      </div>
-    </div>
+    </DialogFrame>
   );
 }

@@ -13,7 +13,7 @@ export function OverviewPanel({ base }: { base: '/admin' | '/staff' }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 2xl:grid-cols-4">
         <StatCard
           label="Sitting now"
           value={o?.sittingNow ?? '—'}

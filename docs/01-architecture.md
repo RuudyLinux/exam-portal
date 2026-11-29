@@ -206,15 +206,18 @@ apps/web/
 │  │  ├─ api.ts                   ← typed client over packages/shared
 │  │  ├─ socket.ts
 │  │  └─ offline-buffer.ts        ← localStorage answer replay
-│  ├─ components/ui/              ← design-system primitives (Button, Table, Modal…)
-│  ├─ components/charts/
+│  ├─ components/ui/              ← design-system primitives on Radix (Button, DataTable,
+│  │                                Dialog, Drawer, Tabs, Menu, Toast, StatusPill…)
 │  ├─ layouts/
-│  │  ├─ AdminLayout.tsx          ← sidebar shell
-│  │  ├─ StaffLayout.tsx
-│  │  ├─ StudentLayout.tsx
-│  │  └─ ExamLayout.tsx           ← deliberately NOT the dashboard shell
+│  │  ├─ AppShell.tsx             ← one shell for admin/staff/student: grouped sidebar,
+│  │  │                             top bar, Ctrl+K palette, phone drawer / tab bar
+│  │  └─ nav.ts                   ← per-portal nav groups, permission-filtered
+│  │                               (the exam runner deliberately does NOT use the shell)
 │  ├─ features/
-│  │  ├─ auth/                    ← AdminLogin, StaffLogin, StudentLogin
+│  │  ├─ auth/                    ← three separate, separately chunked login portals;
+│  │  │                             none links to or names another (portals.ts)
+│  │  ├─ exams/hub/               ← one page per exam, tabbed: overview, questions,
+│  │  │                             settings, SEB, monitor, results, analytics
 │  │  ├─ admin/{dashboard,users,students,staff,questions,exams,monitoring,
 │  │  │         results,analytics,security,system}/
 │  │  ├─ staff/{dashboard,questions,exams,monitoring,results,reports}/
