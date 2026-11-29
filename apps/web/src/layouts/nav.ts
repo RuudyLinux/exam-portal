@@ -3,6 +3,7 @@ import {
   BarChart3,
   BookOpen,
   ClipboardList,
+  FileCheck2,
   GraduationCap,
   Home,
   LayoutDashboard,
@@ -25,8 +26,8 @@ export interface NavItem {
   /** Hidden unless the signed-in user holds this permission. */
   permission?: string;
   end?: boolean;
-  /** Show the number of live exams next to the label. */
-  badge?: 'liveCount';
+  /** Show a live count next to the label. */
+  badge?: 'liveCount' | 'pendingCount';
 }
 
 export interface NavGroup {
@@ -57,6 +58,13 @@ export const ADMIN_NAV: NavGroup[] = [
     items: [
       { to: '/admin/questions', label: 'Question Bank', icon: BookOpen, permission: 'question.view' },
       { to: '/admin/exams', label: 'Examinations', icon: ClipboardList, permission: 'exam.view' },
+      {
+        to: '/admin/publication-queue',
+        label: 'Publication queue',
+        icon: FileCheck2,
+        permission: 'exam.publish',
+        badge: 'pendingCount',
+      },
     ],
   },
   {
@@ -186,6 +194,7 @@ export const CRUMB_LABELS: Record<string, string> = {
   settings: 'Settings',
   seb: 'Safe Exam Browser',
   monitor: 'Monitor',
+  'publication-queue': 'Publication queue',
 };
 
 export const PORTAL_HOME: Record<Portal, string> = {

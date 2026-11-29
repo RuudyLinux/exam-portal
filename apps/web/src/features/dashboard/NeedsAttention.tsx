@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { CalendarClock, CheckCircle2, ChevronRight, ShieldAlert } from 'lucide-react';
+import { CalendarClock, CheckCircle2, ChevronRight, FileCheck2, ShieldAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardHeader, Skeleton } from '../../components/ui';
@@ -31,6 +31,7 @@ export function NeedsAttention({ base }: { base: '/admin' | '/staff' }) {
   const { user } = useSession();
   const canExams = hasPermission(user, 'exam.view');
   const canSecurity = hasPermission(user, 'security.view');
+  const canPublish = user?.role === 'ADMIN' && hasPermission(user, 'exam.publish');
 
   const drafts = useQuery({
     queryKey: ['exams', 'drafts-attention'],
@@ -59,6 +60,24 @@ export function NeedsAttention({ base }: { base: '/admin' | '/staff' }) {
       });
     }
   }
+  const pending = useQuery({
+    queryKey: ['exams', 'publication-queue', 'count'],
+    queryFn: () => exams.list({ status: 'READY_FOR_PUBLICATION', page: 1, limit: 1 }),
+    enabled: canPublish,
+    staleTime: 30_000,
+  });
+  const awaiting = canPublish ? (pending.data?.meta.total ?? 0) : 0;
+  if (awaiting > 0) {
+    items.unshift({
+      key: 'publication',
+      icon: <FileCheck2 className="h-4 w-4" />,
+      title: `${awaiting} ${awaiting === 1 ? 'exam' : 'exams'} awaiting publication`,
+      detail: 'Submitted by staff for your review',
+      to: '/admin/publication-queue',
+      tone: 'warning',
+    });
+  }
+
   const unreviewed = events.data?.meta.total ?? 0;
   if (unreviewed > 0) {
     items.push({
@@ -71,7 +90,10 @@ export function NeedsAttention({ base }: { base: '/admin' | '/staff' }) {
     });
   }
 
-  const loading = (canExams && drafts.isLoading) || (canSecurity && events.isLoading);
+  const loading =
+    (canExams && drafts.isLoading) ||
+    (canSecurity && events.isLoading) ||
+    (canPublish && pending.isLoading);
 
   return (
     <Card>

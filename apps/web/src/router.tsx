@@ -13,6 +13,7 @@ import { AcademicsPage } from './features/admin/academics/AcademicsPage';
 import { QuestionBankPage } from './features/questions/QuestionBankPage';
 import { ResultsPage } from './features/results/ResultsPage';
 import { examHubRoutes } from './features/exams/hub/routes';
+import { PublicationQueuePage } from './features/exams/PublicationQueuePage';
 import { StudentResultDetailPage, StudentReviewPage } from './features/student/StudentResultsPages';
 import { StudentResultsHub } from './features/student/StudentResultsHub';
 import { StudentProfilePage } from './features/student/StudentProfilePage';
@@ -71,6 +72,7 @@ const router = createBrowserRouter([
       { path: 'academics', element: <AcademicsPage /> },
       { path: 'questions', element: <QuestionBankPage /> },
       { path: 'monitoring', element: <MonitoringPage /> },
+      { path: 'publication-queue', element: <PublicationQueuePage /> },
       ...examHubRoutes(),
       { path: 'results', element: <ResultsPage /> },
       { path: 'security', element: <SecurityEventsPage /> },

@@ -4,6 +4,7 @@ import { NavLink } from 'react-router-dom';
 import { cn } from '../lib/cn';
 import { monitoring } from '../lib/endpoints';
 import { hasPermission, useSession } from '../features/auth/useAuth';
+import { usePendingPublicationCount } from '../features/exams/PublicationQueuePage';
 import { PORTAL_LABEL, type NavGroup, type NavItem, type Portal } from './nav';
 
 /** Live exams, for the Monitoring badge. Only queried for users who can monitor. */
@@ -54,15 +55,18 @@ function NavRow({
   item,
   collapsed,
   liveCount,
+  pendingCount,
   onNavigate,
 }: {
   item: NavItem;
   collapsed: boolean;
   liveCount: number;
+  pendingCount: number;
   onNavigate?: () => void;
 }) {
   const Icon = item.icon;
   const showBadge = item.badge === 'liveCount' && liveCount > 0;
+  const showPending = item.badge === 'pendingCount' && pendingCount > 0;
   return (
     <NavLink
       to={item.to}
@@ -92,6 +96,14 @@ function NavRow({
               {liveCount} live
             </span>
           ) : null}
+          {showPending && !collapsed ? (
+            <span className="bg-warning-subtle text-warning ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums">
+              {pendingCount}
+            </span>
+          ) : null}
+          {showPending && collapsed ? (
+            <span className="bg-warning absolute top-1.5 right-2 h-2 w-2 rounded-full" aria-label={`${pendingCount} awaiting publication`} />
+          ) : null}
           {showBadge && collapsed ? (
             <span className="live-dot absolute top-1.5 right-2" aria-label={`${liveCount} live`} />
           ) : null}
@@ -113,6 +125,10 @@ export function NavList({
   label?: string;
 }) {
   const liveCount = useLiveExamCount();
+  const { user } = useSession();
+  const pendingCount = usePendingPublicationCount(
+    user?.role === 'ADMIN' && hasPermission(user, 'exam.publish'),
+  );
   return (
     <nav aria-label={label} className="flex flex-col gap-4">
       {groups.map((g) => (
@@ -128,6 +144,7 @@ export function NavList({
               item={item}
               collapsed={collapsed}
               liveCount={liveCount}
+              pendingCount={pendingCount}
               onNavigate={onNavigate}
             />
           ))}
