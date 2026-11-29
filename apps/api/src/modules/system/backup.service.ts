@@ -1,7 +1,7 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { spawn } from 'node:child_process';
-import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
+import { access, mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
 import { basename, join, resolve, sep } from 'node:path';
 import { ERROR_CODES, type AuthenticatedUser } from '@exam/shared';
 
@@ -21,10 +21,18 @@ export interface BackupView {
   exists: boolean;
 }
 
+// Millisecond stamps since 2026-11-30; second-precision names from older
+// installs and scripts/backup.sh stay valid.
 const FILE_PATTERN =
-  /^exam_portal_(\d{8}T\d{6}Z)_(MANUAL|NIGHTLY|PRE_EXAM|PRE_RESTORE)(?:_exam(\d+))?\.dump$/;
+  /^exam_portal_(\d{8}T\d{6}(?:\d{3})?Z)_(MANUAL|NIGHTLY|PRE_EXAM|PRE_RESTORE)(?:_exam(\d+))?\.dump$/;
 
 const RUN_TIMEOUT_MS = 15 * 60_000;
+
+const exists = (path: string): Promise<boolean> =>
+  access(path).then(
+    () => true,
+    () => false,
+  );
 
 interface Conn {
   host: string;
@@ -106,11 +114,9 @@ export class BackupService {
     return p.startsWith(this.dir + sep) && FILE_PATTERN.test(basename(p));
   }
 
+  /** 20261130T091502123Z: to the millisecond, so quick successive backups differ. */
   private stamp(): string {
-    return new Date()
-      .toISOString()
-      .replace(/[-:]/g, '')
-      .replace(/\.\d+Z$/, 'Z');
+    return new Date().toISOString().replace(/[-:.]/g, '');
   }
 
   private view(
@@ -161,8 +167,14 @@ export class BackupService {
     opts: { userId?: bigint; examId?: bigint },
   ): Promise<BackupView> {
     await mkdir(this.dir, { recursive: true });
-    const name = `exam_portal_${this.stamp()}_${kind}${opts.examId ? `_exam${opts.examId}` : ''}.dump`;
-    const finalPath = join(this.dir, name);
+    // Never reuse a name: an overwritten backup is a silently lost one. Backups run
+    // one at a time, so waiting out the millisecond is enough.
+    const suffix = `${kind}${opts.examId ? `_exam${opts.examId}` : ''}.dump`;
+    let finalPath = join(this.dir, `exam_portal_${this.stamp()}_${suffix}`);
+    while (await exists(finalPath)) {
+      await new Promise((r) => setTimeout(r, 2));
+      finalPath = join(this.dir, `exam_portal_${this.stamp()}_${suffix}`);
+    }
     const partPath = `${finalPath}.part`;
     const c = this.conn();
 
