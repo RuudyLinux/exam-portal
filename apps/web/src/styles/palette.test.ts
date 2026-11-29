@@ -18,6 +18,16 @@ describe('exam runner tokens', () => {
     expect(css).toContain(`--color-palette-${name}: ${value};`);
   });
 
+  it('the runner re-declares every token dark mode overrides, so it never goes dark', () => {
+    const dark = css.slice(css.indexOf(":root[data-theme='dark'] {"));
+    const darkBlock = dark.slice(0, dark.indexOf('}'));
+    const surface = css.slice(css.indexOf('  .exam-surface {'));
+    const surfaceBlock = surface.slice(0, surface.indexOf('}'));
+    const overridden = [...darkBlock.matchAll(/(--[\w-]+):/g)].map((m) => m[1]!);
+    expect(overridden.length).toBeGreaterThan(10);
+    for (const token of overridden) expect(surfaceBlock).toContain(`${token}:`);
+  });
+
   it('the runner never animates', () => {
     const rule = css.slice(css.indexOf('.exam-surface *,'));
     expect(rule).toMatch(/animation: none !important;/);
