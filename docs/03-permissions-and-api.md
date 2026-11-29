@@ -53,7 +53,8 @@ Staff effective permissions = `STAFF role baseline` ∪ `user_permissions where 
 | Edit exam after publish                   | ✔ (restricted set, audited) |         ✘          |             ✘             |
 | Configure blueprint / randomization       |              ✔              | ⚙ `exam.create` ◐  |             ✘             |
 | Assign exam to students/batches           |              ✔              | ⚙ `exam.assign` ◐  |             ✘             |
-| Publish exam                              |              ✔              | ⚙ `exam.publish` ◐ |             ✘             |
+| Submit exam for publication               |              ✔              |  ⚙ `exam.edit` ◐   |             ✘             |
+| Publish / return / reject a submission    |              ✔              |         ✘          |             ✘             |
 | Cancel exam                               |              ✔              |         ✘          |             ✘             |
 | Configure marking / duration / pass marks |              ✔              | ⚙ `exam.create` ◐  |             ✘             |
 | Configure `require_seb`, SEB keys         |              ✔              |         ✘          |             ✘             |
@@ -178,7 +179,11 @@ Rate-limited 5/min/IP + per-username. 5 failures → 15-minute lock (`locked_unt
 | PUT    | `/exams/:id/assignments`        | `exam.assign` ◐                                                              |
 | GET    | `/exams/:id/eligible-students`  | `exam.view` ◐                                                                |
 | POST   | `/exams/:id/preview`            | `exam.view` ◐ — generates a throwaway paper, never persisted as a real paper |
-| POST   | `/exams/:id/publish`            | `exam.publish` ◐ — validates blueprint + resolves roster + pre-exam backup   |
+| POST   | `/exams/:id/submit`             | `exam.edit` ◐ — DRAFT → READY_FOR_PUBLICATION; records a versioned snapshot  |
+| GET    | `/exams/:id/submissions`        | `exam.view` ◐ — every submitted version, outcome and note, newest first      |
+| POST   | `/exams/:id/publish`            | admin — publishes the exact submitted version (or an admin's own draft)      |
+| POST   | `/exams/:id/return`             | admin — `{ feedback }` ≥ 10 chars; back to DRAFT for resubmission            |
+| POST   | `/exams/:id/reject`             | admin — `{ reason }` ≥ 10 chars; REJECTED, final                             |
 | POST   | `/exams/:id/cancel`             | admin — reason required                                                      |
 | GET    | `/exams/:id/seb-config`         | admin — downloads the generated `.seb` file                                  |
 
@@ -277,3 +282,34 @@ Question-wise analytics is the module that improves the question bank over time:
 Stable machine-readable `code`, student-safe `message`. Codes used by the exam runner to drive UI: `SESSION_ALREADY_SUBMITTED`, `STALE_REVISION`, `EXAM_WINDOW_CLOSED`, `SEB_REQUIRED`, `SEB_KEY_MISMATCH`, `DUPLICATE_SESSION`, `ATTEMPTS_EXHAUSTED`, `NOT_ELIGIBLE`.
 
 Internal errors never leak stack traces or SQL to a client. 500s carry a correlation id that appears in the server log.
+
+## Publication handoff
+
+Staff prepare and schedule an examination and submit it; only an Admin publishes it.
+`exam.publish` is admin-only: it is not on the staff grant screen, its routes carry
+`@Roles('ADMIN')`, and a staff grant row for it (or any other admin-only code) is
+ignored when permissions are resolved.
+
+```
+DRAFT ─submit─▶ READY_FOR_PUBLICATION ─publish─▶ PUBLISHED ─▶ LIVE ─▶ CLOSED
+                        │  └─return (feedback)─▶ DRAFT (edit, resubmit)
+                        └─reject (reason)──────▶ REJECTED (final)
+```
+
+- A submitted or rejected exam cannot be edited by anyone (settings, blueprint,
+  assignments, deletion). It changes only by being returned.
+- Each submission stores a canonical snapshot (content, marking, schedule,
+  blueprint, assignment targets and the resolved roster) and its sha256
+  fingerprint in `exam_submissions`. Publishing recomputes it; if anything differs
+  (e.g. a student joined an assigned batch), the submission is marked
+  `INVALIDATED`, the exam returns to DRAFT and the response is 409
+  `SUBMISSION_STALE` naming what changed. Nothing is published.
+- Publication freezes the roster from the submitted snapshot and flips the status
+  conditionally, so concurrent publishes cannot create a second roster.
+- `exam_submissions` rows are never deleted (DELETE/TRUNCATE revoked from the app
+  role); an exam with submission history cannot be deleted, only cancelled.
+  Cancelling a submitted exam invalidates its pending version.
+- An Admin may publish their own draft in one step; it is still recorded as a
+  version, so history is complete.
+- Migration `20261129000000_exam_publication_handoff` removed every staff
+  `exam.publish` grant, writing one `rbac.revoke.migration` audit row per grant.
