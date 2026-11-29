@@ -14,8 +14,14 @@ export function NextExamHero({ exam }: { exam: StudentExamRow }) {
       aria-label="Next exam"
       className="bg-brand-gradient shadow-brand/20 relative overflow-hidden rounded-3xl p-6 text-white shadow-xl sm:p-8"
     >
-      <span aria-hidden="true" className="absolute -top-16 -right-16 h-56 w-56 rounded-full bg-white/10" />
-      <span aria-hidden="true" className="absolute -bottom-24 right-24 h-48 w-48 rounded-full bg-white/5" />
+      <span
+        aria-hidden="true"
+        className="absolute -top-16 -right-16 h-56 w-56 rounded-full bg-white/10"
+      />
+      <span
+        aria-hidden="true"
+        className="absolute right-24 -bottom-24 h-48 w-48 rounded-full bg-white/5"
+      />
 
       <div className="relative">
         <p className="text-xs font-semibold tracking-widest text-white/75 uppercase">Next exam</p>
@@ -37,7 +43,10 @@ export function NextExamHero({ exam }: { exam: StudentExamRow }) {
             {open ? (
               <p className="font-display text-3xl font-extrabold">Open now</p>
             ) : (
-              <p role="timer" className="font-display text-3xl font-extrabold tabular-nums sm:text-4xl">
+              <p
+                role="timer"
+                className="font-display text-3xl font-extrabold tabular-nums sm:text-4xl"
+              >
                 {formatCountdown(new Date(exam.windowStart).getTime() - now)}
               </p>
             )}

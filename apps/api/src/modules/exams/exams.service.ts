@@ -265,7 +265,10 @@ export class ExamsService {
       this.prisma.exam.count({ where }),
     ]);
     return paginate(
-      data.map(({ submissions, ...row }) => ({ ...row, pendingSubmission: submissions[0] ?? null })),
+      data.map(({ submissions, ...row }) => ({
+        ...row,
+        pendingSubmission: submissions[0] ?? null,
+      })),
       total,
       query,
     );
@@ -675,7 +678,9 @@ export class ExamsService {
   private notPublishable(problems: string[], rules: RuleCheck[], verb: string): AppException {
     return new AppException(
       ERROR_CODES.EXAM_NOT_PUBLISHABLE,
-      problems.length === 1 ? problems[0]! : `This exam cannot be ${verb}: ${problems.length} problems.`,
+      problems.length === 1
+        ? problems[0]!
+        : `This exam cannot be ${verb}: ${problems.length} problems.`,
       HttpStatus.BAD_REQUEST,
       { problems, rules },
     );
@@ -809,9 +814,16 @@ export class ExamsService {
         publishedById: adminId,
         publishedAt: new Date(),
       });
-      const decided = { outcome: 'PUBLISHED' as const, decidedById: adminId, decidedAt: new Date() };
+      const decided = {
+        outcome: 'PUBLISHED' as const,
+        decidedById: adminId,
+        decidedAt: new Date(),
+      };
       if (exam.status === 'READY_FOR_PUBLICATION') {
-        await tx.examSubmission.updateMany({ where: { examId: id, outcome: 'PENDING' }, data: decided });
+        await tx.examSubmission.updateMany({
+          where: { examId: id, outcome: 'PENDING' },
+          data: decided,
+        });
       } else {
         await tx.examSubmission.create({
           data: {

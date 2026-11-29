@@ -87,7 +87,9 @@ export function DataTable<T>({
                   <th
                     key={col.key}
                     scope="col"
-                    aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                    aria-sort={
+                      active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined
+                    }
                     className={cn('px-4 py-2.5 font-semibold whitespace-nowrap', col.className)}
                   >
                     {col.sortable && onSortChange ? (
@@ -126,7 +128,9 @@ export function DataTable<T>({
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     className={cn(
                       'transition-colors duration-150',
-                      onRowClick ? 'hover:bg-surface-muted cursor-pointer' : 'hover:bg-surface-muted/60',
+                      onRowClick
+                        ? 'hover:bg-surface-muted cursor-pointer'
+                        : 'hover:bg-surface-muted/60',
                     )}
                   >
                     {columns.map((col) => (

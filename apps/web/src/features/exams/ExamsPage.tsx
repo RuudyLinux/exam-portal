@@ -2,14 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router-dom';
 import { CalendarDays, ClipboardList, Plus, Users } from 'lucide-react';
-import {
-  Button,
-  DataTable,
-  PageHeader,
-  StatusPill,
-  Tabs,
-  type Column,
-} from '../../components/ui';
+import { Button, DataTable, PageHeader, StatusPill, Tabs, type Column } from '../../components/ui';
 import { exams, type ExamListRow, type ExamStatusValue } from '../../lib/endpoints';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { hasPermission, useSession } from '../auth/useAuth';
@@ -96,7 +89,12 @@ export function ExamsPage() {
         </span>
       ),
     },
-    { key: 'questions', header: 'Questions', className: 'tabular-nums', cell: (e) => e.totalQuestions },
+    {
+      key: 'questions',
+      header: 'Questions',
+      className: 'tabular-nums',
+      cell: (e) => e.totalQuestions,
+    },
     { key: 'marks', header: 'Marks', className: 'tabular-nums', cell: (e) => Number(e.totalMarks) },
     {
       key: 'students',

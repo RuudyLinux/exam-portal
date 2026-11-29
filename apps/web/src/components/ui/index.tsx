@@ -31,7 +31,10 @@ export function Card({
   id?: string;
 }) {
   return (
-    <div id={id} className={cn('rounded-card border-border bg-surface shadow-card border', className)}>
+    <div
+      id={id}
+      className={cn('rounded-card border-border bg-surface shadow-card border', className)}
+    >
       {children}
     </div>
   );
@@ -131,7 +134,10 @@ export function Alert({
   children: ReactNode;
 }) {
   return (
-    <div role="alert" className={`rounded-card border border-current/10 px-4 py-3 text-sm ${TONES[tone]}`}>
+    <div
+      role="alert"
+      className={`rounded-card border border-current/10 px-4 py-3 text-sm ${TONES[tone]}`}
+    >
       {title ? <p className="font-semibold">{title}</p> : null}
       <div>{children}</div>
     </div>
@@ -155,7 +161,10 @@ export function PageHeader({
   const Heading = level === 1 ? 'h1' : 'h2';
   return (
     <header
-      className={cn('flex flex-wrap items-start justify-between gap-4', level === 1 ? 'mb-6' : 'mb-4')}
+      className={cn(
+        'flex flex-wrap items-start justify-between gap-4',
+        level === 1 ? 'mb-6' : 'mb-4',
+      )}
     >
       <div className="min-w-0">
         {eyebrow ? (

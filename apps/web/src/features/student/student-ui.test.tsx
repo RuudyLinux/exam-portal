@@ -1,7 +1,13 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { RouterProvider, createMemoryRouter, useLocation, Outlet, Navigate } from 'react-router-dom';
+import {
+  RouterProvider,
+  createMemoryRouter,
+  useLocation,
+  Outlet,
+  Navigate,
+} from 'react-router-dom';
 import type { AuthenticatedUser } from '@exam/shared';
 
 import { StudentResultsHub } from './StudentResultsHub';
@@ -77,7 +83,10 @@ describe('student results hub', () => {
   it('/student/progress lands on the Progress tab', async () => {
     renderRoutes('/student/progress', [
       { path: '/student/results', element: <StudentResultsHub /> },
-      { path: '/student/progress', element: <Navigate to="/student/results?tab=progress" replace /> },
+      {
+        path: '/student/progress',
+        element: <Navigate to="/student/results?tab=progress" replace />,
+      },
     ]);
     await waitFor(() =>
       expect(screen.getByTestId('where')).toHaveTextContent('/student/results?tab=progress'),
@@ -89,7 +98,9 @@ describe('student results hub', () => {
   });
 
   it('defaults to the Results tab', async () => {
-    renderRoutes('/student/results', [{ path: '/student/results', element: <StudentResultsHub /> }]);
+    renderRoutes('/student/results', [
+      { path: '/student/results', element: <StudentResultsHub /> },
+    ]);
     expect(await screen.findByRole('tab', { name: 'Results' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -155,7 +166,9 @@ describe('student exams page', () => {
 
 describe('student profile', () => {
   it('shows who is signed in', async () => {
-    renderRoutes('/student/profile', [{ path: '/student/profile', element: <StudentProfilePage /> }]);
+    renderRoutes('/student/profile', [
+      { path: '/student/profile', element: <StudentProfilePage /> },
+    ]);
     expect(await screen.findByText('Priya Shah')).toBeInTheDocument();
     expect(screen.getByText('s1001')).toBeInTheDocument();
   });

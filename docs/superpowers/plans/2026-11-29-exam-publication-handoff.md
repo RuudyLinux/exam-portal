@@ -11,6 +11,7 @@
 **Spec:** `docs/superpowers/specs/2026-11-29-exam-publication-handoff-design.md`
 
 Commands (repo root):
+
 - Shared tests: `pnpm --filter @exam/shared test`
 - API unit: `pnpm --filter @exam/api test`
 - API DB integration (dev DB, then re-lock — owner chose B): `RUN_DB_TESTS=1 pnpm --filter @exam/api exec vitest run test/<file>`
@@ -46,6 +47,7 @@ Commands (repo root):
 **Files:** Modify `packages/shared/src/constants/exam.ts`, `constants/permissions.ts`, `constants/errors.ts`, `schemas/exam.schema.ts`; tests in `constants/permissions.test.ts`, new `schemas/exam-publication.test.ts`.
 
 **Produces:**
+
 - `EXAM_STATUSES` += `'READY_FOR_PUBLICATION','REJECTED'` (after DRAFT, and at end).
 - `SUBMISSION_OUTCOMES = ['PENDING','PUBLISHED','RETURNED','REJECTED','INVALIDATED'] as const`, `type SubmissionOutcome`.
 - `ERROR_CODES.SUBMISSION_STALE`.
@@ -81,6 +83,7 @@ SQL (beyond Prisma's generated DDL): partial unique index `exam_submissions_one_
 **Files:** create `apps/api/src/modules/exams/exam-snapshot.ts` + `exam-snapshot.test.ts`.
 
 **Produces:**
+
 - `interface SnapshotSource { exam: {…fields per spec}, rules: {subjectId, chapterId, difficulty, questionCount, marksOverride, negativeOverride}[], targets: {targetType, targetId}[], eligible: bigint[] }`
 - `buildSnapshot(src): { snapshot: ExamSnapshot; fingerprint: string }` — canonical: decimals `Number(x).toFixed(2)`, dates ISO, bigint→string, arrays sorted (rules by JSON string, targets by `type:id`, eligible numerically), keys sorted recursively; sha256 hex of `JSON.stringify`.
 - `diffSnapshot(a, b): ('content'|'marking'|'schedule'|'blueprint'|'assignments'|'roster')[]` — field groups: schedule = windowStart/windowEnd/durationMinutes; marking = totalMarks/passMarks/defaultMarks/defaultNegativeMarks/multiCorrectPolicy; content = remaining exam fields; blueprint = rules; assignments = targets; roster = eligible.
@@ -93,6 +96,7 @@ SQL (beyond Prisma's generated DDL): partial unique index `exam_submissions_one_
 **Files:** `apps/api/src/modules/exams/exams.service.ts`, `exams.controller.ts`; test create `apps/api/test/exam-publication.integration.test.ts`; adjust `test/exams.integration.test.ts`, `test/permission-matrix.integration.test.ts` (publish now `adminOnly: true`).
 
 **Produces (service):**
+
 - `submit(user, id)` → DRAFT only (else 409 EXAM_LOCKED); runs `publishProblems(exam)` (extracted from current publish checks) → 400 EXAM_NOT_PUBLISHABLE with problems; builds snapshot (eligible via `resolveEligible`); in a transaction inserts submission `version = max+1`, `PENDING`, and `updateMany({id, status:'DRAFT'}) → READY` (count 1 else 409).
 - `publish(user, id)` → READY: load PENDING; rebuild snapshot in transaction; mismatch → INVALIDATED (note `Changed after submission: <groups>`), exam→DRAFT, then throw 409 SUBMISSION_STALE `{ changed }` (commit the invalidation before throwing: do it in its own transaction). Match → `publishProblems`; roster from snapshot eligible; conditional flip READY→PUBLISHED; submission PUBLISHED. DRAFT (admin): create submission and publish in one transaction.
 - `returnForChanges(user, id, feedback)`, `reject(user, id, reason)` → READY only; submission RETURNED/REJECTED with note; exam DRAFT/REJECTED; conditional flips.

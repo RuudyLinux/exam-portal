@@ -57,7 +57,12 @@ function renderShell(portal: 'admin' | 'student') {
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[base]}>
         <Routes>
-          <Route path={base} element={<AppShell portal={portal} nav={portal === 'admin' ? ADMIN_NAV : STUDENT_NAV} />}>
+          <Route
+            path={base}
+            element={
+              <AppShell portal={portal} nav={portal === 'admin' ? ADMIN_NAV : STUDENT_NAV} />
+            }
+          >
             <Route path="*" element={<Where />} />
             <Route index element={<Where />} />
           </Route>

@@ -51,7 +51,8 @@ export interface SnapshotSource {
   eligible: (bigint | number | string)[];
 }
 
-export type SnapshotGroup = 'content' | 'marking' | 'schedule' | 'blueprint' | 'assignments' | 'roster';
+export type SnapshotGroup =
+  'content' | 'marking' | 'schedule' | 'blueprint' | 'assignments' | 'roster';
 
 export interface ExamSnapshot {
   content: Record<string, unknown>;
@@ -62,7 +63,14 @@ export interface ExamSnapshot {
   roster: string[];
 }
 
-const GROUP_ORDER: SnapshotGroup[] = ['content', 'marking', 'schedule', 'blueprint', 'assignments', 'roster'];
+const GROUP_ORDER: SnapshotGroup[] = [
+  'content',
+  'marking',
+  'schedule',
+  'blueprint',
+  'assignments',
+  'roster',
+];
 
 const dec = (v: Decimalish): string => Number(v.toString()).toFixed(2);
 const decOrNull = (v: Decimalish | null): string | null => (v === null ? null : dec(v));
@@ -71,12 +79,17 @@ const decOrNull = (v: Decimalish | null): string | null => (v === null ? null : 
 function canonicalJson(value: unknown): string {
   return JSON.stringify(value, (_key, v: unknown) =>
     v && typeof v === 'object' && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
+      ? Object.fromEntries(
+          Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)),
+        )
       : v,
   );
 }
 
-export function buildSnapshot(src: SnapshotSource): { snapshot: ExamSnapshot; fingerprint: string } {
+export function buildSnapshot(src: SnapshotSource): {
+  snapshot: ExamSnapshot;
+  fingerprint: string;
+} {
   const e = src.exam;
   const snapshot: ExamSnapshot = {
     content: {

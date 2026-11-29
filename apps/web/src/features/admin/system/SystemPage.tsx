@@ -300,8 +300,8 @@ function RestoreDialog({
       <p className="text-ink-muted text-sm">
         This <strong>replaces every record in the system</strong> with the contents of{' '}
         <span className="font-mono text-xs">{backup.fileName}</span>, taken{' '}
-        {new Date(backup.createdAt).toLocaleString()}. Anything entered since then is lost. A
-        safety backup of the current state is taken first, so this can be undone.
+        {new Date(backup.createdAt).toLocaleString()}. Anything entered since then is lost. A safety
+        backup of the current state is taken first, so this can be undone.
       </p>
       {run.data ? (
         <div className="mt-4">

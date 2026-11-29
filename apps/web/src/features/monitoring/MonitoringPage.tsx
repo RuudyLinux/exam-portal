@@ -61,7 +61,11 @@ function ExamTile({ exam: e, to }: { exam: LiveExamRow; to: string }) {
               live ? 'bg-success-subtle text-success' : 'bg-info-subtle text-info',
             )}
           >
-            {live ? <span className="live-dot" aria-hidden="true" /> : <CalendarClock className="h-3 w-3" />}
+            {live ? (
+              <span className="live-dot" aria-hidden="true" />
+            ) : (
+              <CalendarClock className="h-3 w-3" />
+            )}
             {live ? 'Live' : 'Opens soon'}
           </span>
           <h2 className="mt-2 truncate text-lg font-bold">
@@ -70,7 +74,9 @@ function ExamTile({ exam: e, to }: { exam: LiveExamRow; to: string }) {
               {e.name}
             </Link>
           </h2>
-          <p className="text-ink-subtle mt-0.5 text-xs">{formatWindow(e.windowStart, e.windowEnd)}</p>
+          <p className="text-ink-subtle mt-0.5 text-xs">
+            {formatWindow(e.windowStart, e.windowEnd)}
+          </p>
         </div>
         <ArrowUpRight className="text-ink-subtle group-hover:text-brand h-5 w-5 shrink-0 transition-colors" />
       </div>
@@ -83,13 +89,18 @@ function ExamTile({ exam: e, to }: { exam: LiveExamRow; to: string }) {
           ['On roster', e.total, 'text-ink'],
         ].map(([label, value, tone]) => (
           <div key={String(label)} className="bg-surface-muted rounded-lg px-2 py-2">
-            <dd className={cn('font-display text-lg font-bold tabular-nums', String(tone))}>{value}</dd>
+            <dd className={cn('font-display text-lg font-bold tabular-nums', String(tone))}>
+              {value}
+            </dd>
             <dt className="text-ink-subtle text-[11px]">{label}</dt>
           </div>
         ))}
       </dl>
 
-      <div className="bg-surface-sunken mt-4 flex h-1.5 overflow-hidden rounded-full" aria-hidden="true">
+      <div
+        className="bg-surface-sunken mt-4 flex h-1.5 overflow-hidden rounded-full"
+        aria-hidden="true"
+      >
         <span className="bg-success" style={{ width: pct(e.connected) }} />
         <span className="bg-danger" style={{ width: pct(e.disconnected) }} />
         <span className="bg-brand" style={{ width: pct(e.finished) }} />

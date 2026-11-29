@@ -527,9 +527,14 @@ describe('security events (redesign)', () => {
 
   it('filters by severity from the table toolbar', async () => {
     wrap(<SecurityEventsPage />, '/staff/security', '/staff/security');
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Severity' }), 'CRITICAL');
+    await userEvent.selectOptions(
+      await screen.findByRole('combobox', { name: 'Severity' }),
+      'CRITICAL',
+    );
     await waitFor(() =>
-      expect(events).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'CRITICAL', page: 1 })),
+      expect(events).toHaveBeenLastCalledWith(
+        expect.objectContaining({ severity: 'CRITICAL', page: 1 }),
+      ),
     );
     expect(await screen.findByText('No events')).toBeInTheDocument();
   });

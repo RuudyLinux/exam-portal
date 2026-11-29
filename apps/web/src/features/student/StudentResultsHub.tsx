@@ -17,7 +17,9 @@ export function StudentResultsHub() {
       />
       <Tabs
         value={tab}
-        onValueChange={(v) => setParams(v === 'progress' ? { tab: 'progress' } : {}, { replace: true })}
+        onValueChange={(v) =>
+          setParams(v === 'progress' ? { tab: 'progress' } : {}, { replace: true })
+        }
         items={[
           { value: 'results', label: 'Results', icon: <Award className="h-4 w-4" /> },
           { value: 'progress', label: 'Progress', icon: <TrendingUp className="h-4 w-4" /> },

@@ -45,20 +45,20 @@ Staff effective permissions = `STAFF role baseline` ∪ `user_permissions where 
 
 ### Examinations
 
-| Capability                                |            Admin            |       Staff        |          Student          |
-| ----------------------------------------- | :-------------------------: | :----------------: | :-----------------------: |
-| View exams                                |              ✔              |         ◐          |       assigned only       |
-| Create exam                               |              ✔              | ⚙ `exam.create` ◐  |             ✘             |
-| Edit exam (DRAFT)                         |              ✔              |  ⚙ `exam.edit` ◐   |             ✘             |
-| Edit exam after publish                   | ✔ (restricted set, audited) |         ✘          |             ✘             |
-| Configure blueprint / randomization       |              ✔              | ⚙ `exam.create` ◐  |             ✘             |
-| Assign exam to students/batches           |              ✔              | ⚙ `exam.assign` ◐  |             ✘             |
-| Submit exam for publication               |              ✔              |  ⚙ `exam.edit` ◐   |             ✘             |
-| Publish / return / reject a submission    |              ✔              |         ✘          |             ✘             |
-| Cancel exam                               |              ✔              |         ✘          |             ✘             |
-| Configure marking / duration / pass marks |              ✔              | ⚙ `exam.create` ◐  |             ✘             |
-| Configure `require_seb`, SEB keys         |              ✔              |         ✘          |             ✘             |
-| Take an exam                              |              ✘              |         ✘          | ✔ if eligible & in window |
+| Capability                                |            Admin            |       Staff       |          Student          |
+| ----------------------------------------- | :-------------------------: | :---------------: | :-----------------------: |
+| View exams                                |              ✔              |         ◐         |       assigned only       |
+| Create exam                               |              ✔              | ⚙ `exam.create` ◐ |             ✘             |
+| Edit exam (DRAFT)                         |              ✔              |  ⚙ `exam.edit` ◐  |             ✘             |
+| Edit exam after publish                   | ✔ (restricted set, audited) |         ✘         |             ✘             |
+| Configure blueprint / randomization       |              ✔              | ⚙ `exam.create` ◐ |             ✘             |
+| Assign exam to students/batches           |              ✔              | ⚙ `exam.assign` ◐ |             ✘             |
+| Submit exam for publication               |              ✔              |  ⚙ `exam.edit` ◐  |             ✘             |
+| Publish / return / reject a submission    |              ✔              |         ✘         |             ✘             |
+| Cancel exam                               |              ✔              |         ✘         |             ✘             |
+| Configure marking / duration / pass marks |              ✔              | ⚙ `exam.create` ◐ |             ✘             |
+| Configure `require_seb`, SEB keys         |              ✔              |         ✘         |             ✘             |
+| Take an exam                              |              ✘              |         ✘         | ✔ if eligible & in window |
 
 ### Live monitoring
 

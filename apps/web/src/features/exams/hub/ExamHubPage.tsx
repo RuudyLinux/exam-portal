@@ -184,7 +184,9 @@ export function ExamHubPage() {
                 {titleCase(e.type.replace('_', ' '))}
               </span>
             </div>
-            <h1 className="text-ink text-2xl font-extrabold tracking-tight sm:text-3xl">{e.name}</h1>
+            <h1 className="text-ink text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {e.name}
+            </h1>
             <p className="text-ink-muted mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <span className="inline-flex items-center gap-1.5">
                 <CalendarDays className="h-4 w-4" />
@@ -311,30 +313,43 @@ export function ExamHubPage() {
       <div className="mb-4 flex flex-col gap-3">
         {ready && !isAdmin ? (
           <Notice tone="info" icon={<Lock className="h-4 w-4" />} label="Awaiting review">
-            Awaiting admin review. This exam is locked until an Admin publishes it or returns it
-            to you.
+            Awaiting admin review. This exam is locked until an Admin publishes it or returns it to
+            you.
           </Notice>
         ) : null}
         {ready && isAdmin && latest ? (
           <Notice tone="warning" icon={<FileCheck2 className="h-4 w-4" />} label="Submitted">
-            Version {latest.version} submitted by {latest.submittedBy?.fullName ?? 'a former user'} on{' '}
-            {new Date(latest.submittedAt).toLocaleString()}. Publishing uses exactly this version.
+            Version {latest.version} submitted by {latest.submittedBy?.fullName ?? 'a former user'}{' '}
+            on {new Date(latest.submittedAt).toLocaleString()}. Publishing uses exactly this
+            version.
           </Notice>
         ) : null}
         {isDraft && latest?.outcome === 'RETURNED' ? (
-          <Notice tone="warning" icon={<CornerUpLeft className="h-4 w-4" />} label="Returned for changes">
-            <span className="font-semibold">Returned by {latest.decidedBy?.fullName ?? 'an Admin'}:</span>{' '}
+          <Notice
+            tone="warning"
+            icon={<CornerUpLeft className="h-4 w-4" />}
+            label="Returned for changes"
+          >
+            <span className="font-semibold">
+              Returned by {latest.decidedBy?.fullName ?? 'an Admin'}:
+            </span>{' '}
             <span>{latest.decisionNote}</span>
           </Notice>
         ) : null}
         {isDraft && latest?.outcome === 'INVALIDATED' && !stale ? (
-          <Notice tone="warning" icon={<History className="h-4 w-4" />} label="Submission invalidated">
+          <Notice
+            tone="warning"
+            icon={<History className="h-4 w-4" />}
+            label="Submission invalidated"
+          >
             {latest.decisionNote}
           </Notice>
         ) : null}
         {e.status === 'REJECTED' ? (
           <Notice tone="danger" icon={<Ban className="h-4 w-4" />} label="Rejected">
-            <span className="font-semibold">Rejected by {latest?.decidedBy?.fullName ?? 'an Admin'}:</span>{' '}
+            <span className="font-semibold">
+              Rejected by {latest?.decidedBy?.fullName ?? 'an Admin'}:
+            </span>{' '}
             <span>{latest?.decisionNote}</span>
           </Notice>
         ) : null}
@@ -491,14 +506,18 @@ function Lifecycle({ status }: { status: ExamStatusValue }) {
             </span>
             <span
               className={
-                current ? 'text-ink text-sm font-semibold' : 'text-ink-muted hidden text-sm sm:inline'
+                current
+                  ? 'text-ink text-sm font-semibold'
+                  : 'text-ink-muted hidden text-sm sm:inline'
               }
             >
               {step.label}
             </span>
             {i < LIFECYCLE.length - 1 ? (
               <span
-                className={done ? 'bg-brand h-0.5 flex-1 rounded' : 'bg-border h-0.5 flex-1 rounded'}
+                className={
+                  done ? 'bg-brand h-0.5 flex-1 rounded' : 'bg-border h-0.5 flex-1 rounded'
+                }
               />
             ) : null}
           </li>
@@ -813,46 +832,46 @@ function PreviewDialog({ preview, onClose }: { preview: ExamPreview; onClose: ()
       label="Paper preview"
       className="max-h-[90vh] max-w-3xl"
     >
-        <header className="border-border flex items-center justify-between border-b px-5 py-3.5">
-          <div>
-            <h2 className="text-ink text-sm font-semibold">Sample paper</h2>
-            <p className="text-ink-subtle text-xs">
-              A throwaway draw: {preview.questions.length} questions, {preview.totalMarks} marks.
-              Correct answers are highlighted for you only. Nothing was saved.
+      <header className="border-border flex items-center justify-between border-b px-5 py-3.5">
+        <div>
+          <h2 className="text-ink text-sm font-semibold">Sample paper</h2>
+          <p className="text-ink-subtle text-xs">
+            A throwaway draw: {preview.questions.length} questions, {preview.totalMarks} marks.
+            Correct answers are highlighted for you only. Nothing was saved.
+          </p>
+        </div>
+        <Button variant="ghost" size="sm" onClick={onClose}>
+          Close
+        </Button>
+      </header>
+      <ol className="flex-1 divide-y overflow-y-auto">
+        {preview.questions.map((q) => (
+          <li key={q.questionId} className="p-5">
+            <p className="text-ink-subtle mb-2 text-xs">
+              Q{q.position} · {q.subject.code} · +{q.marks} / −{q.negativeMarks}
             </p>
-          </div>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            Close
-          </Button>
-        </header>
-        <ol className="flex-1 divide-y overflow-y-auto">
-          {preview.questions.map((q) => (
-            <li key={q.questionId} className="p-5">
-              <p className="text-ink-subtle mb-2 text-xs">
-                Q{q.position} · {q.subject.code} · +{q.marks} / −{q.negativeMarks}
-              </p>
-              <RichText text={q.body} />
-              {q.imagePath ? (
-                <img
-                  src={questionImageUrl(q.imagePath)}
-                  alt=""
-                  className="rounded-control border-border mt-3 max-h-48 border"
-                />
-              ) : null}
-              <ol className="mt-3 flex flex-col gap-1.5">
-                {q.options.map((o, i) => (
-                  <li
-                    key={o.id}
-                    className={`rounded-control flex gap-2 border px-3 py-1.5 ${o.isCorrect ? 'border-success bg-success-subtle' : 'border-border'}`}
-                  >
-                    <span className="text-ink-muted text-sm">{String.fromCharCode(65 + i)}.</span>
-                    <RichText text={o.body} />
-                  </li>
-                ))}
-              </ol>
-            </li>
-          ))}
-        </ol>
+            <RichText text={q.body} />
+            {q.imagePath ? (
+              <img
+                src={questionImageUrl(q.imagePath)}
+                alt=""
+                className="rounded-control border-border mt-3 max-h-48 border"
+              />
+            ) : null}
+            <ol className="mt-3 flex flex-col gap-1.5">
+              {q.options.map((o, i) => (
+                <li
+                  key={o.id}
+                  className={`rounded-control flex gap-2 border px-3 py-1.5 ${o.isCorrect ? 'border-success bg-success-subtle' : 'border-border'}`}
+                >
+                  <span className="text-ink-muted text-sm">{String.fromCharCode(65 + i)}.</span>
+                  <RichText text={o.body} />
+                </li>
+              ))}
+            </ol>
+          </li>
+        ))}
+      </ol>
     </DialogFrame>
   );
 }
@@ -875,35 +894,35 @@ function CancelDialog({
       label="Cancel exam"
       className="max-w-md p-5"
     >
-        <h2 className="text-ink mb-1 text-sm font-semibold">Cancel this exam?</h2>
-        <p className="text-ink-muted mb-4 text-sm">
-          Students will no longer be able to start it. This cannot be undone, and the reason is
-          recorded.
-        </p>
-        <TextField
-          label="Reason"
-          required
-          value={reason}
-          onChange={(ev) => setReason(ev.target.value)}
-        />
-        {errorText(cancel.error) ? (
-          <div className="mt-3">
-            <Alert tone="danger">{errorText(cancel.error)}</Alert>
-          </div>
-        ) : null}
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            Keep exam
-          </Button>
-          <Button
-            variant="danger"
-            loading={cancel.isPending}
-            disabled={reason.trim().length < 5}
-            onClick={() => cancel.mutate()}
-          >
-            Cancel exam
-          </Button>
+      <h2 className="text-ink mb-1 text-sm font-semibold">Cancel this exam?</h2>
+      <p className="text-ink-muted mb-4 text-sm">
+        Students will no longer be able to start it. This cannot be undone, and the reason is
+        recorded.
+      </p>
+      <TextField
+        label="Reason"
+        required
+        value={reason}
+        onChange={(ev) => setReason(ev.target.value)}
+      />
+      {errorText(cancel.error) ? (
+        <div className="mt-3">
+          <Alert tone="danger">{errorText(cancel.error)}</Alert>
         </div>
+      ) : null}
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="secondary" onClick={onClose}>
+          Keep exam
+        </Button>
+        <Button
+          variant="danger"
+          loading={cancel.isPending}
+          disabled={reason.trim().length < 5}
+          onClick={() => cancel.mutate()}
+        >
+          Cancel exam
+        </Button>
+      </div>
     </DialogFrame>
   );
 }
@@ -946,7 +965,10 @@ const OUTCOME_LABEL: Record<SubmissionOutcomeValue, string> = {
   INVALIDATED: 'Invalidated',
 };
 
-const OUTCOME_TONE: Record<SubmissionOutcomeValue, 'warning' | 'success' | 'info' | 'danger' | 'neutral'> = {
+const OUTCOME_TONE: Record<
+  SubmissionOutcomeValue,
+  'warning' | 'success' | 'info' | 'danger' | 'neutral'
+> = {
   PENDING: 'warning',
   PUBLISHED: 'success',
   RETURNED: 'info',
@@ -969,7 +991,9 @@ function SubmissionHistory({ versions }: { versions: ExamSubmissionRow[] }) {
           <ol className="divide-border divide-y">
             {versions.map((v) => (
               <li key={v.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 px-5 py-3.5">
-                <span className="text-ink w-24 shrink-0 text-sm font-semibold">Version {v.version}</span>
+                <span className="text-ink w-24 shrink-0 text-sm font-semibold">
+                  Version {v.version}
+                </span>
                 <div className="min-w-0 flex-1 text-sm">
                   <p className="text-ink-muted">
                     Submitted by {v.submittedBy?.fullName ?? 'a former user'} ·{' '}

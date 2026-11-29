@@ -59,7 +59,10 @@ describe.skipIf(!enabled)('exam publication handoff (live API)', () => {
   const roster = async (id: string) =>
     live.prisma.examEligibleStudent.count({ where: { examId: BigInt(id) } });
   const history = async (id: string) =>
-    live.prisma.examSubmission.findMany({ where: { examId: BigInt(id) }, orderBy: { version: 'asc' } });
+    live.prisma.examSubmission.findMany({
+      where: { examId: BigInt(id) },
+      orderBy: { version: 'asc' },
+    });
 
   beforeAll(async () => {
     live = await startLiveApp();
@@ -82,7 +85,11 @@ describe.skipIf(!enabled)('exam publication handoff (live API)', () => {
           body: `Handoff question ${i} ${Math.random()}`,
           createdById: live.creds.admin!.id,
           options: {
-            create: [0, 1, 2, 3].map((k) => ({ body: `opt ${k}`, isCorrect: k === 0, sortOrder: k })),
+            create: [0, 1, 2, 3].map((k) => ({
+              body: `opt ${k}`,
+              isCorrect: k === 0,
+              sortOrder: k,
+            })),
           },
         },
       });

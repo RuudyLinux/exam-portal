@@ -26,8 +26,22 @@ const source = (over: Partial<SnapshotSource> = {}): SnapshotSource => ({
     requireSeb: true,
   },
   rules: [
-    { subjectId: 2, chapterId: null, difficulty: null, questionCount: 20, marksOverride: null, negativeOverride: null },
-    { subjectId: 1, chapterId: 7, difficulty: 'EASY', questionCount: 30, marksOverride: '4', negativeOverride: '1' },
+    {
+      subjectId: 2,
+      chapterId: null,
+      difficulty: null,
+      questionCount: 20,
+      marksOverride: null,
+      negativeOverride: null,
+    },
+    {
+      subjectId: 1,
+      chapterId: 7,
+      difficulty: 'EASY',
+      questionCount: 30,
+      marksOverride: '4',
+      negativeOverride: '1',
+    },
   ],
   targets: [
     { targetType: 'BATCH', targetId: 3n },
@@ -57,7 +71,9 @@ describe('buildSnapshot', () => {
   it('treats equal decimals written differently as equal', () => {
     const a = buildSnapshot(source());
     const b = buildSnapshot(
-      source({ exam: { ...source().exam, totalMarks: 200, passMarks: '80', defaultMarks: '4.00' } }),
+      source({
+        exam: { ...source().exam, totalMarks: 200, passMarks: '80', defaultMarks: '4.00' },
+      }),
     );
     expect(b.fingerprint).toBe(a.fingerprint);
   });

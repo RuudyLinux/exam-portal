@@ -227,190 +227,196 @@ function EditorForm({
       )}
 
       <div className={embedded ? '' : 'grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)]'}>
-      {embedded ? null : <StepRail />}
-      <div className="flex flex-col gap-5">
-        <Card className="scroll-mt-24" id="step-details">
-          <CardHeader title="Details" />
-          <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
-            <TextField
-              label="Name"
-              required
-              value={form.name}
-              error={issue('name')}
-              onChange={(e) => set('name', e.target.value)}
-            />
-            <SelectField
-              label="Type"
-              value={form.type}
-              onChange={(e) => set('type', e.target.value)}
-            >
-              {EXAM_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {titleCase(t.replace('_', ' '))}
-                </option>
-              ))}
-            </SelectField>
-            <TextField
-              label="Window opens"
-              type="datetime-local"
-              value={form.windowStart}
-              error={issue('windowStart')}
-              onChange={(e) => set('windowStart', e.target.value)}
-            />
-            <TextField
-              label="Window closes"
-              type="datetime-local"
-              value={form.windowEnd}
-              error={issue('windowEnd')}
-              onChange={(e) => set('windowEnd', e.target.value)}
-            />
-            <TextField
-              label="Duration (minutes)"
-              inputMode="numeric"
-              value={form.durationMinutes}
-              error={issue('durationMinutes')}
-              hint="Each student's clock starts when they begin, and never runs past the window."
-              onChange={(e) => set('durationMinutes', e.target.value)}
-            />
-            <TextField
-              label="Attempts allowed"
-              inputMode="numeric"
-              value={form.maxAttempts}
-              error={issue('maxAttempts')}
-              onChange={(e) => set('maxAttempts', e.target.value)}
-            />
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="exam-instructions"
-                className="text-ink mb-1.5 block text-sm font-medium"
-              >
-                Instructions shown before the exam
-              </label>
-              <textarea
-                id="exam-instructions"
-                rows={4}
-                value={form.instructions}
-                onChange={(e) => set('instructions', e.target.value)}
-                className="rounded-control border-border bg-surface text-ink w-full border p-3 text-sm"
+        {embedded ? null : <StepRail />}
+        <div className="flex flex-col gap-5">
+          <Card className="scroll-mt-24" id="step-details">
+            <CardHeader title="Details" />
+            <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
+              <TextField
+                label="Name"
+                required
+                value={form.name}
+                error={issue('name')}
+                onChange={(e) => set('name', e.target.value)}
               />
-            </div>
-          </div>
-        </Card>
-
-        <Card className="scroll-mt-24" id="step-marking">
-          <CardHeader title="Marking" />
-          <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-4">
-            <TextField
-              label="Marks per question"
-              inputMode="decimal"
-              value={form.defaultMarks}
-              error={issue('defaultMarks')}
-              hint="Used by rules without their own marks"
-              onChange={(e) => set('defaultMarks', e.target.value)}
-            />
-            <TextField
-              label="Negative marks"
-              inputMode="decimal"
-              value={form.defaultNegativeMarks}
-              error={issue('defaultNegativeMarks')}
-              hint="Enter a positive number"
-              onChange={(e) => set('defaultNegativeMarks', e.target.value)}
-            />
-            <TextField
-              label="Pass marks"
-              inputMode="decimal"
-              value={form.passMarks}
-              error={issue('passMarks')}
-              onChange={(e) => set('passMarks', e.target.value)}
-            />
-            <SelectField
-              label="Multiple-correct scoring"
-              value={form.multiCorrectPolicy}
-              onChange={(e) => set('multiCorrectPolicy', e.target.value)}
-            >
-              <option value="ALL_OR_NOTHING">All or nothing</option>
-              <option value="PARTIAL_CREDIT">Partial credit</option>
-            </SelectField>
-          </div>
-        </Card>
-
-        <Card className="scroll-mt-24" id="step-paper">
-          <CardHeader title="Paper blueprint" />
-          <div className="p-5">
-            <BlueprintBuilder
-              rows={form.rules}
-              onChange={(rows) => set('rules', rows)}
-              defaultMarks={Number(form.defaultMarks) || 4}
-            />
-            {submitted && rules === null ? (
-              <div className="mt-3">
-                <Alert tone="danger">Every rule needs a subject and a question count.</Alert>
+              <SelectField
+                label="Type"
+                value={form.type}
+                onChange={(e) => set('type', e.target.value)}
+              >
+                {EXAM_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {titleCase(t.replace('_', ' '))}
+                  </option>
+                ))}
+              </SelectField>
+              <TextField
+                label="Window opens"
+                type="datetime-local"
+                value={form.windowStart}
+                error={issue('windowStart')}
+                onChange={(e) => set('windowStart', e.target.value)}
+              />
+              <TextField
+                label="Window closes"
+                type="datetime-local"
+                value={form.windowEnd}
+                error={issue('windowEnd')}
+                onChange={(e) => set('windowEnd', e.target.value)}
+              />
+              <TextField
+                label="Duration (minutes)"
+                inputMode="numeric"
+                value={form.durationMinutes}
+                error={issue('durationMinutes')}
+                hint="Each student's clock starts when they begin, and never runs past the window."
+                onChange={(e) => set('durationMinutes', e.target.value)}
+              />
+              <TextField
+                label="Attempts allowed"
+                inputMode="numeric"
+                value={form.maxAttempts}
+                error={issue('maxAttempts')}
+                onChange={(e) => set('maxAttempts', e.target.value)}
+              />
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="exam-instructions"
+                  className="text-ink mb-1.5 block text-sm font-medium"
+                >
+                  Instructions shown before the exam
+                </label>
+                <textarea
+                  id="exam-instructions"
+                  rows={4}
+                  value={form.instructions}
+                  onChange={(e) => set('instructions', e.target.value)}
+                  className="rounded-control border-border bg-surface text-ink w-full border p-3 text-sm"
+                />
               </div>
-            ) : null}
-          </div>
-        </Card>
+            </div>
+          </Card>
 
-        <Card className="scroll-mt-24" id="step-behaviour">
-          <CardHeader title="Behaviour and results" />
-          <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
-            <SelectField
-              label="Result visibility"
-              value={form.resultVisibility}
-              onChange={(e) => set('resultVisibility', e.target.value)}
-            >
-              {RESULT_VISIBILITIES.map((v) => (
-                <option key={v} value={v}>
-                  {titleCase(v.replace('_', ' '))}
-                </option>
-              ))}
-            </SelectField>
-            <div className="flex flex-col gap-2 text-sm">
-              {(
-                [
-                  ['randomizeQuestions', 'Shuffle question order per student'],
-                  ['randomizeOptions', 'Shuffle option order per student'],
-                  ['allowBackNavigation', 'Allow going back to earlier questions'],
-                  ['showCorrectAnswers', 'Show correct answers after results are released'],
-                  ['showLeaderboard', 'Let students see the leaderboard once the exam has closed'],
-                ] as const
-              ).map(([key, label]) => (
-                <label key={key} className="text-ink flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={form[key]}
-                    onChange={(e) => set(key, e.target.checked)}
-                  />
-                  {label}
-                </label>
-              ))}
-              {canSeb ? (
-                <label className="text-ink flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={form.requireSeb}
-                    onChange={(e) => set('requireSeb', e.target.checked)}
-                  />
-                  Require Safe Exam Browser
-                </label>
+          <Card className="scroll-mt-24" id="step-marking">
+            <CardHeader title="Marking" />
+            <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-4">
+              <TextField
+                label="Marks per question"
+                inputMode="decimal"
+                value={form.defaultMarks}
+                error={issue('defaultMarks')}
+                hint="Used by rules without their own marks"
+                onChange={(e) => set('defaultMarks', e.target.value)}
+              />
+              <TextField
+                label="Negative marks"
+                inputMode="decimal"
+                value={form.defaultNegativeMarks}
+                error={issue('defaultNegativeMarks')}
+                hint="Enter a positive number"
+                onChange={(e) => set('defaultNegativeMarks', e.target.value)}
+              />
+              <TextField
+                label="Pass marks"
+                inputMode="decimal"
+                value={form.passMarks}
+                error={issue('passMarks')}
+                onChange={(e) => set('passMarks', e.target.value)}
+              />
+              <SelectField
+                label="Multiple-correct scoring"
+                value={form.multiCorrectPolicy}
+                onChange={(e) => set('multiCorrectPolicy', e.target.value)}
+              >
+                <option value="ALL_OR_NOTHING">All or nothing</option>
+                <option value="PARTIAL_CREDIT">Partial credit</option>
+              </SelectField>
+            </div>
+          </Card>
+
+          <Card className="scroll-mt-24" id="step-paper">
+            <CardHeader title="Paper blueprint" />
+            <div className="p-5">
+              <BlueprintBuilder
+                rows={form.rules}
+                onChange={(rows) => set('rules', rows)}
+                defaultMarks={Number(form.defaultMarks) || 4}
+              />
+              {submitted && rules === null ? (
+                <div className="mt-3">
+                  <Alert tone="danger">Every rule needs a subject and a question count.</Alert>
+                </div>
               ) : null}
             </div>
+          </Card>
+
+          <Card className="scroll-mt-24" id="step-behaviour">
+            <CardHeader title="Behaviour and results" />
+            <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
+              <SelectField
+                label="Result visibility"
+                value={form.resultVisibility}
+                onChange={(e) => set('resultVisibility', e.target.value)}
+              >
+                {RESULT_VISIBILITIES.map((v) => (
+                  <option key={v} value={v}>
+                    {titleCase(v.replace('_', ' '))}
+                  </option>
+                ))}
+              </SelectField>
+              <div className="flex flex-col gap-2 text-sm">
+                {(
+                  [
+                    ['randomizeQuestions', 'Shuffle question order per student'],
+                    ['randomizeOptions', 'Shuffle option order per student'],
+                    ['allowBackNavigation', 'Allow going back to earlier questions'],
+                    ['showCorrectAnswers', 'Show correct answers after results are released'],
+                    [
+                      'showLeaderboard',
+                      'Let students see the leaderboard once the exam has closed',
+                    ],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label key={key} className="text-ink flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={form[key]}
+                      onChange={(e) => set(key, e.target.checked)}
+                    />
+                    {label}
+                  </label>
+                ))}
+                {canSeb ? (
+                  <label className="text-ink flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={form.requireSeb}
+                      onChange={(e) => set('requireSeb', e.target.checked)}
+                    />
+                    Require Safe Exam Browser
+                  </label>
+                ) : null}
+              </div>
+            </div>
+          </Card>
+
+          {saveError ? <Alert tone="danger">{saveError}</Alert> : null}
+          {submitted && !parsed.success && !saveError ? (
+            <Alert tone="warning">Some fields need attention before this can be saved.</Alert>
+          ) : null}
+
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => navigate(examId ? `${base}/${examId}/overview` : base)}
+            >
+              Cancel
+            </Button>
+            <Button variant="gradient" loading={save.isPending} onClick={submit}>
+              {examId ? 'Save changes' : 'Create draft'}
+            </Button>
           </div>
-        </Card>
-
-        {saveError ? <Alert tone="danger">{saveError}</Alert> : null}
-        {submitted && !parsed.success && !saveError ? (
-          <Alert tone="warning">Some fields need attention before this can be saved.</Alert>
-        ) : null}
-
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => navigate(examId ? `${base}/${examId}/overview` : base)}>
-            Cancel
-          </Button>
-          <Button variant="gradient" loading={save.isPending} onClick={submit}>
-            {examId ? 'Save changes' : 'Create draft'}
-          </Button>
         </div>
-      </div>
       </div>
     </>
   );

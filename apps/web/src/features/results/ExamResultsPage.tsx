@@ -1,7 +1,21 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { Alert, Badge, Button, Card, CardHeader, DialogFrame, EmptyState, PageHeader, StatCard, Table, Td, TextField, Th } from '../../components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  DialogFrame,
+  EmptyState,
+  PageHeader,
+  StatCard,
+  Table,
+  Td,
+  TextField,
+  Th,
+} from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { results, type ExamResultsPayload, type ResultRow } from '../../lib/endpoints';
 import { hasPermission, useSession } from '../auth/useAuth';
@@ -302,42 +316,42 @@ function ReevaluateDialog({
       label="Re-evaluate exam"
       className="max-w-md p-5"
     >
-        <h2 className="text-ink mb-1 text-sm font-semibold">Re-evaluate every result?</h2>
-        <p className="text-ink-muted mb-4 text-sm">
-          Scores are recomputed from each student&apos;s paper using the current rules and any
-          answer-key corrections. Manual adjustments are kept. Rankings are rebuilt.
-        </p>
-        {run.data ? (
-          <Alert tone="success">
-            Re-evaluated {run.data.evaluated} results; {run.data.changed} changed.
-          </Alert>
-        ) : (
-          <TextField
-            label="Reason"
-            required
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-        )}
-        {errText(run.error) ? (
-          <div className="mt-3">
-            <Alert tone="danger">{errText(run.error)}</Alert>
-          </div>
-        ) : null}
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            {run.data ? 'Close' : 'Cancel'}
-          </Button>
-          {run.data ? null : (
-            <Button
-              loading={run.isPending}
-              disabled={reason.trim().length < 10}
-              onClick={() => run.mutate()}
-            >
-              Re-evaluate
-            </Button>
-          )}
+      <h2 className="text-ink mb-1 text-sm font-semibold">Re-evaluate every result?</h2>
+      <p className="text-ink-muted mb-4 text-sm">
+        Scores are recomputed from each student&apos;s paper using the current rules and any
+        answer-key corrections. Manual adjustments are kept. Rankings are rebuilt.
+      </p>
+      {run.data ? (
+        <Alert tone="success">
+          Re-evaluated {run.data.evaluated} results; {run.data.changed} changed.
+        </Alert>
+      ) : (
+        <TextField
+          label="Reason"
+          required
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      )}
+      {errText(run.error) ? (
+        <div className="mt-3">
+          <Alert tone="danger">{errText(run.error)}</Alert>
         </div>
+      ) : null}
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="secondary" onClick={onClose}>
+          {run.data ? 'Close' : 'Cancel'}
+        </Button>
+        {run.data ? null : (
+          <Button
+            loading={run.isPending}
+            disabled={reason.trim().length < 10}
+            onClick={() => run.mutate()}
+          >
+            Re-evaluate
+          </Button>
+        )}
+      </div>
     </DialogFrame>
   );
 }
