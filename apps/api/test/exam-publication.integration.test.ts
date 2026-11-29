@@ -59,7 +59,10 @@ describe.skipIf(!enabled)('exam publication handoff (live API)', () => {
   const roster = async (id: string) =>
     live.prisma.examEligibleStudent.count({ where: { examId: BigInt(id) } });
   const history = async (id: string) =>
-    live.prisma.examSubmission.findMany({ where: { examId: BigInt(id) }, orderBy: { version: 'asc' } });
+    live.prisma.examSubmission.findMany({
+      where: { examId: BigInt(id) },
+      orderBy: { version: 'asc' },
+    });
 
   beforeAll(async () => {
     live = await startLiveApp();
@@ -82,7 +85,11 @@ describe.skipIf(!enabled)('exam publication handoff (live API)', () => {
           body: `Handoff question ${i} ${Math.random()}`,
           createdById: live.creds.admin!.id,
           options: {
-            create: [0, 1, 2, 3].map((k) => ({ body: `opt ${k}`, isCorrect: k === 0, sortOrder: k })),
+            create: [0, 1, 2, 3].map((k) => ({
+              body: `opt ${k}`,
+              isCorrect: k === 0,
+              sortOrder: k,
+            })),
           },
         },
       });
@@ -109,7 +116,16 @@ describe.skipIf(!enabled)('exam publication handoff (live API)', () => {
     // Submission history and exams are evidence and stay; the people are retired.
     await live.prisma.user
       .updateMany({
-        where: { id: { in: [...studentUserIds, live.creds.staff!.id, live.creds.admin!.id] } },
+        where: {
+          id: {
+            in: [
+              ...studentUserIds,
+              live.creds.staff!.id,
+              live.creds.admin!.id,
+              ...(live.creds.admin2 ? [live.creds.admin2.id] : []),
+            ],
+          },
+        },
         data: { status: 'INACTIVE' },
       })
       .catch(() => undefined);
@@ -296,6 +312,90 @@ describe.skipIf(!enabled)('exam publication handoff (live API)', () => {
     expect(h).toHaveLength(1);
     expect(h[0]).toMatchObject({ version: 1, outcome: 'PUBLISHED' });
     expect(h[0]!.submittedById).toBe(live.creds.admin!.id);
+  });
+
+  describe('second-admin approval setting', () => {
+    const setting = (who: string, requireSecondAdmin: boolean) =>
+      live.api(who, 'PUT', '/system/settings/publication', { requireSecondAdmin });
+
+    beforeAll(async () => {
+      const u = await live.prisma.user.create({
+        data: {
+          username: `${tag}_admin2`,
+          fullName: 'Second Admin',
+          role: 'ADMIN',
+          passwordHash: await argon2.hash('x', { type: argon2.argon2id }),
+          mustChangePassword: false,
+        },
+      });
+      await live.sessionFor(u.id, 'admin2');
+    });
+
+    afterAll(async () => {
+      // Global setting: always leave it off for the other suites.
+      await setting('admin', false);
+    });
+
+    it('is off by default and only Admin can read or change it', async () => {
+      const r = await live.api('admin', 'GET', '/system/settings/publication');
+      expect(r.status).toBe(200);
+      expect(r.json).toEqual({ requireSecondAdmin: false });
+      expect((await live.api('staff', 'GET', '/system/settings/publication')).status).toBe(403);
+      expect((await setting('staff', true)).status).toBe(403);
+    });
+
+    it('when on, an admin cannot publish their own exam; a second admin can', async () => {
+      const on = await setting('admin', true);
+      expect(on.status).toBe(200);
+      expect(on.json).toEqual({ requireSecondAdmin: true });
+      const audit = await live.prisma.auditLog.findFirst({
+        where: { action: 'settings.publication', actorUserId: live.creds.admin!.id },
+      });
+      expect(audit).not.toBeNull();
+
+      const created = await live.api('admin', 'POST', '/exams', draftBody());
+      const id = created.json.id as string;
+      await live.api('admin', 'PUT', `/exams/${id}/assignments`, {
+        targets: [{ type: 'BATCH', id: String(batchId) }],
+      });
+
+      const direct = await live.api('admin', 'POST', `/exams/${id}/publish`);
+      expect(direct.status).toBe(403);
+      expect(direct.json.error.code).toBe('SECOND_APPROVER_REQUIRED');
+      expect(await history(id)).toHaveLength(0);
+
+      expect((await live.api('admin', 'POST', `/exams/${id}/submit`)).status).toBe(200);
+      const own = await live.api('admin', 'POST', `/exams/${id}/publish`);
+      expect(own.status).toBe(403);
+      expect(own.json.error.code).toBe('SECOND_APPROVER_REQUIRED');
+      expect((await history(id))[0]!.outcome).toBe('PENDING');
+
+      const second = await live.api('admin2', 'POST', `/exams/${id}/publish`);
+      expect(second.status).toBe(200);
+      expect(second.json.status).toBe('PUBLISHED');
+      expect((await history(id))[0]).toMatchObject({
+        outcome: 'PUBLISHED',
+        submittedById: live.creds.admin!.id,
+        decidedById: live.creds.admin2!.id,
+      });
+    });
+
+    it('when on, staff submissions still need only one admin', async () => {
+      await setting('admin', true);
+      const id = await staffDraft();
+      await live.api('staff', 'POST', `/exams/${id}/submit`);
+      expect((await live.api('admin', 'POST', `/exams/${id}/publish`)).status).toBe(200);
+    });
+
+    it('when off, the one-step admin publish works again', async () => {
+      expect((await setting('admin', false)).json).toEqual({ requireSecondAdmin: false });
+      const created = await live.api('admin', 'POST', '/exams', draftBody());
+      const id = created.json.id as string;
+      await live.api('admin', 'PUT', `/exams/${id}/assignments`, {
+        targets: [{ type: 'BATCH', id: String(batchId) }],
+      });
+      expect((await live.api('admin', 'POST', `/exams/${id}/publish`)).status).toBe(200);
+    });
   });
 
   it('an unpublishable draft cannot be submitted', async () => {

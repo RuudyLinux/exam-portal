@@ -66,7 +66,10 @@ export function ExamAnalyticsPage({
         description="Figures cover the students you can see. Terminated attempts are left out."
         action={
           embedded ? undefined : (
-            <Link className="text-brand text-sm underline" to={`${base}/exams/${a.exam.id}/results`}>
+            <Link
+              className="text-brand text-sm underline"
+              to={`${base}/exams/${a.exam.id}/results`}
+            >
               Back to results
             </Link>
           )

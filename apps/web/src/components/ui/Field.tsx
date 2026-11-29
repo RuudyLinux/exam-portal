@@ -124,7 +124,12 @@ export function TextareaField({
           required={required}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={cn(CONTROL, 'min-h-24 py-2', error ? 'border-danger' : 'border-border', className)}
+          className={cn(
+            CONTROL,
+            'min-h-24 py-2',
+            error ? 'border-danger' : 'border-border',
+            className,
+          )}
         />
       )}
     </FieldWrapper>

@@ -23,15 +23,21 @@ vi.mock('../../lib/endpoints', () => ({
   rbac: { permissions: vi.fn().mockResolvedValue({ permissions: [] }) },
   imports: { students: vi.fn() },
   academics: {
-    classes: vi.fn().mockResolvedValue([
-      { id: 1, name: 'Class 12', academicYear: '2026', _count: { batches: 2, students: 80 } },
-    ]),
-    batches: vi.fn().mockResolvedValue([
-      { id: 1, name: '12-A', class: { name: 'Class 12' }, _count: { students: 40 } },
-    ]),
-    subjects: vi.fn().mockResolvedValue([
-      { id: 1, code: 'PHY', name: 'Physics', _count: { chapters: 8, questions: 120 } },
-    ]),
+    classes: vi
+      .fn()
+      .mockResolvedValue([
+        { id: 1, name: 'Class 12', academicYear: '2026', _count: { batches: 2, students: 80 } },
+      ]),
+    batches: vi
+      .fn()
+      .mockResolvedValue([
+        { id: 1, name: '12-A', class: { name: 'Class 12' }, _count: { students: 40 } },
+      ]),
+    subjects: vi
+      .fn()
+      .mockResolvedValue([
+        { id: 1, code: 'PHY', name: 'Physics', _count: { chapters: 8, questions: 120 } },
+      ]),
   },
 }));
 

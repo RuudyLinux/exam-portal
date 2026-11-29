@@ -86,19 +86,19 @@ upper-snake statuses).
 
 ### 4.3 Submission history — new table `exam_submissions`
 
-| column | type | notes |
-|---|---|---|
-| id | bigserial PK | |
-| exam_id | bigint FK → exams, ON DELETE RESTRICT | history outlives nothing it describes |
-| version | int | 1, 2, 3… per exam; unique (exam_id, version) |
-| submitted_by | bigint FK → users, SET NULL | |
-| submitted_at | timestamptz | |
-| snapshot | jsonb | canonical exam content (below) |
-| fingerprint | char(64) | sha256 of the canonical snapshot |
-| outcome | enum `submission_outcome` | PENDING, PUBLISHED, RETURNED, REJECTED, INVALIDATED |
-| decided_by | bigint FK → users, SET NULL | |
-| decided_at | timestamptz | |
-| decision_note | text | feedback / reason / invalidation cause |
+| column        | type                                  | notes                                               |
+| ------------- | ------------------------------------- | --------------------------------------------------- |
+| id            | bigserial PK                          |                                                     |
+| exam_id       | bigint FK → exams, ON DELETE RESTRICT | history outlives nothing it describes               |
+| version       | int                                   | 1, 2, 3… per exam; unique (exam_id, version)        |
+| submitted_by  | bigint FK → users, SET NULL           |                                                     |
+| submitted_at  | timestamptz                           |                                                     |
+| snapshot      | jsonb                                 | canonical exam content (below)                      |
+| fingerprint   | char(64)                              | sha256 of the canonical snapshot                    |
+| outcome       | enum `submission_outcome`             | PENDING, PUBLISHED, RETURNED, REJECTED, INVALIDATED |
+| decided_by    | bigint FK → users, SET NULL           |                                                     |
+| decided_at    | timestamptz                           |                                                     |
+| decision_note | text                                  | feedback / reason / invalidation cause              |
 
 - Partial unique index: one `PENDING` row per exam.
 - CHECK: RETURNED/REJECTED require a non-empty `decision_note`.
@@ -168,14 +168,14 @@ exams, which have no sessions.
 
 ### 4.6 API
 
-| Method | Path | Guard | Body |
-|---|---|---|---|
-| POST | `/exams/:id/submit` | `exam.edit`, scope | — |
-| POST | `/exams/:id/publish` | `@Roles('ADMIN')`, `exam.publish` | — |
-| POST | `/exams/:id/return` | `@Roles('ADMIN')`, `exam.publish` | `{ feedback }` (10–2000) |
-| POST | `/exams/:id/reject` | `@Roles('ADMIN')`, `exam.publish` | `{ reason }` (10–2000) |
-| GET | `/exams/:id/submissions` | `exam.view`, scope | — |
-| GET | `/exams?status=READY_FOR_PUBLICATION` | existing | list rows gain `pendingSubmission { version, submittedAt, submittedBy }` |
+| Method | Path                                  | Guard                             | Body                                                                     |
+| ------ | ------------------------------------- | --------------------------------- | ------------------------------------------------------------------------ |
+| POST   | `/exams/:id/submit`                   | `exam.edit`, scope                | —                                                                        |
+| POST   | `/exams/:id/publish`                  | `@Roles('ADMIN')`, `exam.publish` | —                                                                        |
+| POST   | `/exams/:id/return`                   | `@Roles('ADMIN')`, `exam.publish` | `{ feedback }` (10–2000)                                                 |
+| POST   | `/exams/:id/reject`                   | `@Roles('ADMIN')`, `exam.publish` | `{ reason }` (10–2000)                                                   |
+| GET    | `/exams/:id/submissions`              | `exam.view`, scope                | —                                                                        |
+| GET    | `/exams?status=READY_FOR_PUBLICATION` | existing                          | list rows gain `pendingSubmission { version, submittedAt, submittedBy }` |
 
 Each mutation carries `@Audit(...)` (`exam.submit`, `exam.return`, `exam.reject`).
 New error code `SUBMISSION_STALE`.

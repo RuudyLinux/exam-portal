@@ -73,7 +73,10 @@ beforeEach(() => {
 
 describe('LiveExamStrip', () => {
   it('lists only LIVE exams, linking to the hub monitor tab', async () => {
-    live.mockResolvedValue([liveRow({}), liveRow({ id: '8', name: 'Chemistry', status: 'PUBLISHED' })]);
+    live.mockResolvedValue([
+      liveRow({}),
+      liveRow({ id: '8', name: 'Chemistry', status: 'PUBLISHED' }),
+    ]);
     wrap(<LiveExamStrip base="/admin" />);
     const link = await screen.findByRole('link', { name: /Physics Mid-Term/ });
     expect(link).toHaveAttribute('href', '/admin/exams/7/monitor');
@@ -161,7 +164,9 @@ describe('StudentDashboard', () => {
   });
 
   it('says Open now for an available exam', async () => {
-    studentExamList.mockResolvedValue([studentExam({ phase: 'AVAILABLE', windowStart: inHours(-1) })]);
+    studentExamList.mockResolvedValue([
+      studentExam({ phase: 'AVAILABLE', windowStart: inHours(-1) }),
+    ]);
     wrap(<StudentDashboard />);
     const hero = await screen.findByRole('region', { name: 'Next exam' });
     expect(within(hero).getByText('Open now')).toBeInTheDocument();
@@ -176,8 +181,26 @@ describe('StudentDashboard', () => {
   it('shows average score from released results', async () => {
     studentExamList.mockResolvedValue([]);
     studentResultList.mockResolvedValue([
-      { sessionId: 'a', examName: 'A', attemptNo: 1, marksObtained: 6, maxMarks: 10, percentage: 60, passed: true, reviewAvailable: false },
-      { sessionId: 'b', examName: 'B', attemptNo: 1, marksObtained: 8, maxMarks: 10, percentage: 80, passed: true, reviewAvailable: false },
+      {
+        sessionId: 'a',
+        examName: 'A',
+        attemptNo: 1,
+        marksObtained: 6,
+        maxMarks: 10,
+        percentage: 60,
+        passed: true,
+        reviewAvailable: false,
+      },
+      {
+        sessionId: 'b',
+        examName: 'B',
+        attemptNo: 1,
+        marksObtained: 8,
+        maxMarks: 10,
+        percentage: 80,
+        passed: true,
+        reviewAvailable: false,
+      },
     ]);
     wrap(<StudentDashboard />);
     expect(await screen.findByText('70%')).toBeInTheDocument();

@@ -29,7 +29,13 @@ export function LogoMark({ className }: { className?: string }) {
         className,
       )}
     >
-      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5">
+      <svg
+        viewBox="0 0 24 24"
+        className="h-4 w-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+      >
         <path d="M4 7l8-4 8 4-8 4-8-4z" strokeLinejoin="round" />
         <path d="M4 12l8 4 8-4M4 17l8 4 8-4" strokeLinejoin="round" />
       </svg>
@@ -89,7 +95,11 @@ function NavRow({
             <span className="bg-brand-gradient absolute top-1.5 bottom-1.5 left-0 w-1 rounded-r-full" />
           ) : null}
           <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-          {collapsed ? <span className="sr-only">{item.label}</span> : <span className="truncate">{item.label}</span>}
+          {collapsed ? (
+            <span className="sr-only">{item.label}</span>
+          ) : (
+            <span className="truncate">{item.label}</span>
+          )}
           {showBadge && !collapsed ? (
             <span className="bg-success-subtle text-success ml-auto inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold">
               <span className="live-dot" aria-hidden="true" />
@@ -102,7 +112,10 @@ function NavRow({
             </span>
           ) : null}
           {showPending && collapsed ? (
-            <span className="bg-warning absolute top-1.5 right-2 h-2 w-2 rounded-full" aria-label={`${pendingCount} awaiting publication`} />
+            <span
+              className="bg-warning absolute top-1.5 right-2 h-2 w-2 rounded-full"
+              aria-label={`${pendingCount} awaiting publication`}
+            />
           ) : null}
           {showBadge && collapsed ? (
             <span className="live-dot absolute top-1.5 right-2" aria-label={`${liveCount} live`} />

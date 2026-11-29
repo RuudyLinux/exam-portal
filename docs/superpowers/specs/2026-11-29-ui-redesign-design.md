@@ -5,13 +5,14 @@ Scope: `apps/web` only. No API, database or shared-package changes unless noted.
 
 ## 1. Intent
 
-The current UI works but looks plain and dated: a flat text sidebar, a thin component kit, every dialog hand-rolled, no top bar, no mobile layout. The owner wants a **full restructure** — new visual language *and* new information architecture — that feels modern and creative, while keeping every existing capability and the exam runner's proven behaviour.
+The current UI works but looks plain and dated: a flat text sidebar, a thin component kit, every dialog hand-rolled, no top bar, no mobile layout. The owner wants a **full restructure** — new visual language _and_ new information architecture — that feels modern and creative, while keeping every existing capability and the exam runner's proven behaviour.
 
 Success: an admin, staff member or student opening the app sees a polished, distinctive product; finds things faster (grouped nav, search, one page per exam); and nothing that works today breaks.
 
 ## 2. Goals, non-goals, anti-goals
 
 **Goals**
+
 - New design system (tokens, typography, components) in "clean modern + creative" style (§5).
 - New app shell for Admin, Staff, Student: grouped icon sidebar, top bar, command search, responsive.
 - Exam hub: all of one exam's views on one tabbed page.
@@ -21,11 +22,13 @@ Success: an admin, staff member or student opening the app sees a polished, dist
 - Exam runner restyled to match — layout, behaviour and palette colours unchanged.
 
 **Non-goals**
+
 - No backend/API changes (one possible exception flagged in §6.4, out of scope by default).
 - No new product features beyond what the structure needs (e.g. Profile page stays a placeholder unless trivial; see §9).
 - No change to exam runner logic (`clock.ts`, `queue.ts`, `sync.ts`, `signals.ts`, `responses.ts`, `push.ts`, `useRunner.ts`).
 
 **Anti-goals** (failure even if it "works")
+
 - Any login page revealing, linking to, or switching to another role's login.
 - Runner palette colours or their meanings changing; any animation/transition inside the runner.
 - Regressions in existing tests' behaviour coverage (tests may be updated for new markup, not deleted to pass).
@@ -54,7 +57,7 @@ Owner handed the "how" to Claude; approach 1 is Claude's call.
 
 Base: style A ("clean modern, light") with a creative layer. Approved via mockups.
 
-- **Type:** headings/display in *Plus Jakarta Sans* (700/800); body/UI in *Inter*; numbers `tabular-nums`. Both self-hosted (`@fontsource` packages or files in `public/fonts`).
+- **Type:** headings/display in _Plus Jakarta Sans_ (700/800); body/UI in _Inter_; numbers `tabular-nums`. Both self-hosted (`@fontsource` packages or files in `public/fonts`).
 - **Colour:** neutral slate surfaces; brand indigo `#4f46e5` → violet `#7c3aed` gradient for primary buttons, hero cards, logo mark, active accents. Status colours (success/warning/danger/info) kept semantic.
 - **Surfaces:** white cards, 14px radius, soft layered shadow + hairline border; top bar translucent with backdrop blur.
 - **Motion:** subtle (150–200ms) hover/enter transitions in dashboards; pulsing green dot for anything LIVE; respects `prefers-reduced-motion`. **None in runner.**
@@ -67,50 +70,59 @@ Base: style A ("clean modern, light") with a creative layer. Approved via mockup
 Owner requirement: a student must never see the staff or admin login; staff never sees student/admin; admin never sees student/staff.
 
 ### 6.1 Rules
+
 - Three routes stay: `/student/login`, `/staff/login`, `/admin/login`. `/` keeps redirecting to `/student/login`.
 - **No role tabs, no role switcher, no "Are you staff? Sign in here" link**, no mention of other portals anywhere on a login page, its footer, the 404 page, or the change-password page.
 - Each portal has its own identity so they don't look like one page with a swapped label:
   - **Student** — indigo/violet mesh gradient, friendly tagline, field label "Enrollment number".
   - **Staff** — teal/blue gradient, "Staff portal", field label "Staff username".
   - **Admin** — dark slate, minimal, no marketing copy, "Administration".
-  (Field labels: confirm which identifier each role actually uses — see §9.)
+    (Field labels: confirm which identifier each role actually uses — see §9.)
 - Each portal sets its own `document.title` and favicon tint.
 
 ### 6.2 Fix existing cross-portal leak
+
 `DashboardLayout` sign-out currently navigates to `/`, which redirects to the **student** login — so staff and admins land on the student portal after signing out. Sign-out must go to the signed-out user's **own** portal login (`/admin/login`, `/staff/login`, `/student/login`).
 
 Also audit: `RequireAuth` wrong-role redirect (already sends to the user's own portal — keep), change-password page back/cancel links, session-expiry redirects in `lib/api.ts`, 404 page.
 
 ### 6.3 Code separation
+
 Lazy-load each login page as its own chunk (`React.lazy`) so the student portal does not download admin/staff login UI. Note honestly: route path strings still exist in the shared JS bundle; this is UI separation, not secrecy. Real protection remains role-specific API endpoints (`/auth/{role}/login`), unchanged.
 
 ### 6.4 Optional, out of scope by default
+
 Network-level restriction (e.g. nginx allow-list for `/admin/*` and `/api/auth/admin/*` to staff-room IPs). Mentioned for the owner; not built unless requested.
 
 ## 7. Information architecture
 
 ### 7.1 Shell (Admin / Staff / Student)
+
 - **Sidebar** (collapsible to icons on desktop, slide-over drawer under `lg`): logo mark, grouped sections, lucide icon per item, live-count badges, permission filtering as today (`hasPermission`).
 - **Top bar:** breadcrumbs (derived from route), command palette trigger (`Ctrl/⌘+K`), alerts bell (security events count, admin/staff with `security.view`), user menu (name, role, theme toggle, change password, sign out).
 - **Command palette** (`cmdk`): navigate to any nav page; search exams, students, questions via existing list endpoints (debounced). Results limited to what the user's permissions allow.
 
 ### 7.2 Admin nav
-| Group | Items |
-|---|---|
-| Overview | Dashboard |
-| People | Students · Staff · Classes & Subjects |
-| Assessment | Question Bank · Examinations |
-| Live | Monitoring (live badge) · Security Events |
-| Insights | Results & Analytics |
-| Settings | System |
+
+| Group      | Items                                     |
+| ---------- | ----------------------------------------- |
+| Overview   | Dashboard                                 |
+| People     | Students · Staff · Classes & Subjects     |
+| Assessment | Question Bank · Examinations              |
+| Live       | Monitoring (live badge) · Security Events |
+| Insights   | Results & Analytics                       |
+| Settings   | System                                    |
 
 ### 7.3 Staff nav
+
 Overview: Dashboard · People: My Students · Assessment: Question Bank, Examinations · Live: Monitoring, Security Events · Insights: Results & Analytics. Permission gating unchanged.
 
 ### 7.4 Student nav
+
 Home · Exams · Results (tabs: Results / Progress) · Profile. On mobile, a bottom tab bar replaces the sidebar.
 
 ### 7.5 Exam hub
+
 One page per exam: `/{admin|staff}/exams/:id/:tab?`
 
 Header: title, status pill (Draft / Published / Live with pulse / Closed / Results released), meta line (class, duration, question count, schedule), primary actions (Edit, Open monitor, Publish, etc. — whatever `ExamDetailPage` offers today).
@@ -129,6 +141,7 @@ Tabs (shown only when permitted and meaningful for the exam's state):
 - Top-level `Monitoring` and `Results & Analytics` pages remain as **lists** (live exams; exams with results) whose rows open the hub on the right tab.
 
 ### 7.6 Dashboards
+
 - **Admin:** live-exam strip (pulse, started/total, time left, flags) → "Needs attention" (flagged sessions, exams awaiting result release, drafts near schedule) → stat cards with sparklines → existing `OverviewPanel` analytics, restyled.
 - **Staff:** same pattern scoped to their exams/classes.
 - **Student:** gradient "Next exam" hero card with countdown and primary action (instructions / start when open), quick stats (average, trend), recent results, encouraging empty states.
@@ -136,6 +149,7 @@ Tabs (shown only when permitted and meaningful for the exam's state):
 Data comes from endpoints already used by the current dashboards and list pages; where a "needs attention" item has no existing data source, omit it rather than add an API (builder's call, note what was omitted).
 
 ### 7.7 Other screens
+
 All remaining pages (Students, Staff, Academics, Question Bank, Security Events, System, Student exam list/instructions/submission/results/review/leaderboard, SEB check, change password, 404) move to the new shell and components with layout improvements; behaviour unchanged.
 
 ## 8. Component system

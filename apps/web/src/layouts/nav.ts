@@ -39,7 +39,10 @@ export interface NavGroup {
 export type Portal = 'admin' | 'staff' | 'student';
 
 export const ADMIN_NAV: NavGroup[] = [
-  { label: 'Overview', items: [{ to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true }] },
+  {
+    label: 'Overview',
+    items: [{ to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true }],
+  },
   {
     label: 'People',
     items: [
@@ -56,7 +59,12 @@ export const ADMIN_NAV: NavGroup[] = [
   {
     label: 'Assessment',
     items: [
-      { to: '/admin/questions', label: 'Question Bank', icon: BookOpen, permission: 'question.view' },
+      {
+        to: '/admin/questions',
+        label: 'Question Bank',
+        icon: BookOpen,
+        permission: 'question.view',
+      },
       { to: '/admin/exams', label: 'Examinations', icon: ClipboardList, permission: 'exam.view' },
       {
         to: '/admin/publication-queue',
@@ -98,12 +106,17 @@ export const ADMIN_NAV: NavGroup[] = [
   },
   {
     label: 'Settings',
-    items: [{ to: '/admin/system', label: 'System', icon: Settings, permission: 'system.settings' }],
+    items: [
+      { to: '/admin/system', label: 'System', icon: Settings, permission: 'system.settings' },
+    ],
   },
 ];
 
 export const STAFF_NAV: NavGroup[] = [
-  { label: 'Overview', items: [{ to: '/staff', label: 'Dashboard', icon: LayoutDashboard, end: true }] },
+  {
+    label: 'Overview',
+    items: [{ to: '/staff', label: 'Dashboard', icon: LayoutDashboard, end: true }],
+  },
   {
     label: 'People',
     items: [
@@ -113,7 +126,12 @@ export const STAFF_NAV: NavGroup[] = [
   {
     label: 'Assessment',
     items: [
-      { to: '/staff/questions', label: 'Question Bank', icon: BookOpen, permission: 'question.view' },
+      {
+        to: '/staff/questions',
+        label: 'Question Bank',
+        icon: BookOpen,
+        permission: 'question.view',
+      },
       { to: '/staff/exams', label: 'Examinations', icon: ClipboardList, permission: 'exam.view' },
     ],
   },

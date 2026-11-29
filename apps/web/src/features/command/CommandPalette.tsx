@@ -104,7 +104,12 @@ export function CommandPalette({
               {pages.length ? (
                 <Command.Group heading="Pages" className={GROUP}>
                   {pages.map((p) => (
-                    <Row key={p.to} value={`page:${p.to}`} onSelect={() => go(p.to)} icon={<p.icon className="h-4 w-4" />}>
+                    <Row
+                      key={p.to}
+                      value={`page:${p.to}`}
+                      onSelect={() => go(p.to)}
+                      icon={<p.icon className="h-4 w-4" />}
+                    >
                       {p.label}
                     </Row>
                   ))}
@@ -168,7 +173,10 @@ function Row({
       <span className="text-ink-subtle">{icon}</span>
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {hint ? <span className="text-ink-subtle text-xs">{hint}</span> : null}
-      <CornerDownLeft className="text-ink-subtle h-3.5 w-3.5 opacity-0 [[data-selected=true]_&]:opacity-100" aria-hidden="true" />
+      <CornerDownLeft
+        className="text-ink-subtle h-3.5 w-3.5 opacity-0 [[data-selected=true]_&]:opacity-100"
+        aria-hidden="true"
+      />
     </Command.Item>
   );
 }

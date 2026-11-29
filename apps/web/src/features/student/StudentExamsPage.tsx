@@ -33,8 +33,12 @@ export function ExamCard({ exam }: { exam: StudentExamRow }) {
         )}
         aria-hidden="true"
       >
-        <span className="text-[10px] font-semibold uppercase">{monthFmt.format(new Date(exam.windowStart))}</span>
-        <span className="font-display text-lg font-extrabold">{new Date(exam.windowStart).getDate()}</span>
+        <span className="text-[10px] font-semibold uppercase">
+          {monthFmt.format(new Date(exam.windowStart))}
+        </span>
+        <span className="font-display text-lg font-extrabold">
+          {new Date(exam.windowStart).getDate()}
+        </span>
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-ink font-semibold">{exam.name}</p>

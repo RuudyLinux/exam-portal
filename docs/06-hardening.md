@@ -90,8 +90,37 @@ flow from separate client machines against a deployed server. It was written but
 available); expect to adjust it on first use.
 
 Finding while writing it: 300 simultaneous socket opens from the same machine were refused (an accept-queue
-overflow on Windows loopback). Real clients do not do this, and a proxy normally reuses upstream connections. `nginx.conf` does not currently configure upstream
-`keepalive`; adding it is worth trying if the lab server shows connection errors at the start of an exam.
+overflow on Windows loopback). Real clients do not do this, and a proxy normally reuses upstream connections.
+`nginx.conf` now keeps up to 64 idle upstream connections to the API (`keepalive 64`), so a lab pressing Start
+together does not open a fresh API socket per request.
+
+### Re-run 2026-11-30: 100 to 1,200 students
+
+Same test, same laptop, against a fresh separate test database (PostgreSQL 18, non-superuser app role). Zero
+failed requests and every score correct in every run. p95 per route, in ms:
+
+| Students | In flight | Total time | start | paper | save | heartbeat | submit |
+| -------- | --------- | ---------- | ----- | ----- | ---- | --------- | ------ |
+| 100      | 100       | 3.0 s      | 1056  | 519   | 427  | 331       | 389    |
+| 300      | 100       | 8.0 s      | 739   | 436   | 353  | 340       | 389    |
+| 600      | 100       | 15.4 s     | 662   | 374   | 346  | 310       | 385    |
+| 1,200    | 100       | 30.3 s     | 583   | 291   | 357  | 273       | 384    |
+| 600      | 200       | 15.8 s     | 1372  | 900   | 716  | 721       | 790    |
+
+What it means:
+
+- Total time grows in proportion to students while latency stays flat: the server sustains roughly 380
+  requests per second on this laptop, with the clients, API and database all sharing it.
+- Doubling requests in flight (last row) did not finish sooner; it doubled latency. That is saturation:
+  extra requests queue. Saves still stayed under 1 s at p95.
+- A sitting student sends a heartbeat every 10 s plus batched saves, very roughly 0.2 to 0.3 requests per
+  second. At 380 requests per second that is on the order of 1,000+ students answering at once, on a laptop.
+  This is an estimate, not a measurement of lab hardware.
+- The real risk is the start burst, when everyone presses Start in the same few seconds (start is the
+  slowest route). Staggering entry by lab, or the k6 run's random 0 to 20 s spread, keeps it well inside
+  the limits above.
+- Lab size is not fixed, so before the largest sitting run the k6 script on the real server at that size
+  (section 5).
 
 ## 4. Power loss and restore drill
 
@@ -115,10 +144,23 @@ A UPS gives the server time to shut down cleanly; it is not a substitute for thi
 
 ## 5. Load test setup, in brief
 
-To feed the k6 script: create the exam and students, then mint one session per student using
-`SessionService.create(userId, { userAgent })` from a short script that boots the Nest application context
-(the helper `startLiveApp` in `apps/api/test/helpers/live-app.ts` shows how), and write each `rawToken` signed
-the way `signedCookie` does there. Do not weaken sign-in limits to do this.
+Run it against a dedicated load database on the lab server (for example `exam_loadtest`; the name must
+contain `test`), never production. Point the deployed API at that database, then from a checkout with the
+same `SESSION_SECRET`:
+
+```bash
+TEST_DATABASE_URL=postgresql://exam_app:...@<server>:5432/exam_loadtest \nRUN_DB_TESTS=1 PREPARE_K6=1 LOAD_STUDENTS=<lab size> \n  pnpm --filter @exam/api exec vitest run test/k6-prepare.integration.test.ts
+```
+
+It creates the students, a published exam they are all assigned to, and one signed session each, writes
+`scripts/load/sessions.json` (gitignored: it holds live session cookies) and prints `EXAM_ID`. Then run k6
+from one or more client machines:
+
+```bash
+k6 run -e BASE=http://<server>:3000 -e EXAM_ID=<id> -e VUS=<lab size> scripts/load/exam-load.k6.js
+```
+
+Drop the load database afterwards. Sessions are minted directly, so sign-in limits are never weakened.
 
 ## 6. What this repository cannot verify
 

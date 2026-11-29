@@ -155,8 +155,12 @@ describe.skipIf(!enabled)('exams: blueprint, assignment, publish and papers (liv
     await prisma.student.deleteMany({ where: { id: { in: studentIds } } }).catch(() => undefined);
     await prisma.batch.deleteMany({ where: { id: batchId } }).catch(() => undefined);
     await prisma.class.deleteMany({ where: { id: classId } }).catch(() => undefined);
-    await prisma.chapter.deleteMany({ where: { subjectId: { in: [subjectId, otherSubjectId] } } }).catch(() => undefined);
-    await prisma.subject.deleteMany({ where: { id: { in: [subjectId, otherSubjectId] } } }).catch(() => undefined);
+    await prisma.chapter
+      .deleteMany({ where: { subjectId: { in: [subjectId, otherSubjectId] } } })
+      .catch(() => undefined);
+    await prisma.subject
+      .deleteMany({ where: { id: { in: [subjectId, otherSubjectId] } } })
+      .catch(() => undefined);
     await live.close();
   });
 

@@ -13,6 +13,7 @@
 All paths below are relative to `apps/web/` unless they start with `docs/` or `packages/`.
 
 Commands used throughout (run from repo root):
+
 - Typecheck: `pnpm --filter @exam/web typecheck` → exits 0
 - Unit tests: `pnpm --filter @exam/web test` → all pass
 - Single file: `pnpm --filter @exam/web exec vitest run <path>`
@@ -47,6 +48,7 @@ Commands used throughout (run from repo root):
 ### Task 1: Tokens, fonts, theme plumbing
 
 **Files:**
+
 - Modify: `package.json` (add deps)
 - Modify: `src/styles/index.css`
 - Modify: `src/main.tsx` (import fonts, call `initTheme()`)
@@ -54,6 +56,7 @@ Commands used throughout (run from repo root):
 - Test: `src/lib/theme.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `type ThemePref = 'light' | 'dark' | 'system'`
   - `getThemePref(): ThemePref` (returns `'system'` if storage missing/throws/invalid)
@@ -71,18 +74,37 @@ Expected: installs; `package.json` lists exact resolved versions.
 - [ ] **Step 2: Write failing tests** `src/lib/theme.test.ts`
 
 ```ts
-it('defaults to system when nothing stored', () => { localStorage.clear(); expect(getThemePref()).toBe('system'); });
-it('persists and applies dark', () => { setThemePref('dark'); expect(localStorage.getItem('exam-theme')).toBe('dark'); expect(document.documentElement.dataset.theme).toBe('dark'); });
-it('ignores invalid stored value', () => { localStorage.setItem('exam-theme', 'purple'); expect(getThemePref()).toBe('system'); });
+it('defaults to system when nothing stored', () => {
+  localStorage.clear();
+  expect(getThemePref()).toBe('system');
+});
+it('persists and applies dark', () => {
+  setThemePref('dark');
+  expect(localStorage.getItem('exam-theme')).toBe('dark');
+  expect(document.documentElement.dataset.theme).toBe('dark');
+});
+it('ignores invalid stored value', () => {
+  localStorage.setItem('exam-theme', 'purple');
+  expect(getThemePref()).toBe('system');
+});
 it('survives storage that throws', () => {
-  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new Error('blocked');
+  });
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('blocked');
+  });
   expect(getThemePref()).toBe('system');
   expect(() => setThemePref('dark')).not.toThrow();
   expect(document.documentElement.dataset.theme).toBe('dark');
 });
-it('system resolves via matchMedia', () => { mockMatchMedia(true); applyTheme('system'); expect(document.documentElement.dataset.theme).toBe('dark'); });
+it('system resolves via matchMedia', () => {
+  mockMatchMedia(true);
+  applyTheme('system');
+  expect(document.documentElement.dataset.theme).toBe('dark');
+});
 ```
+
 (`mockMatchMedia(dark: boolean)` is a local helper stubbing `window.matchMedia`.)
 
 - [ ] **Step 3: Run, expect FAIL** — `pnpm --filter @exam/web exec vitest run src/lib/theme.test.ts` → module not found.
@@ -104,11 +126,13 @@ Keep the `@theme` block structure and the whole "Exam runner" section unchanged 
 ### Task 2: UI primitives
 
 **Files:**
+
 - Modify: `src/components/ui/Button.tsx`, `src/components/ui/Field.tsx`, `src/components/ui/index.tsx`
 - Create: `src/components/ui/{Dialog,Drawer,Tabs,Menu,Tooltip,Toast,DataTable,Pagination,Skeleton,StatusPill,Sparkline,EmptyState}.tsx`
 - Test: `src/components/ui/ui.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `cn` (Task 1).
 - Produces (all exported from `components/ui/index.tsx`; existing exports `Card, CardHeader, StatCard, Badge, Alert, EmptyState, PageHeader, Table, Th, Td, Button, TextField, SelectField` keep their names and props so untouched pages compile):
   - `Button` adds `variant: 'gradient'` and `icon?: ReactNode`, `iconOnly?: boolean` (requires `aria-label`).
@@ -149,12 +173,14 @@ it('iconOnly Button exposes aria-label', ...);
 ### Task 3: App shell (sidebar, top bar, user menu, mobile)
 
 **Files:**
+
 - Create: `src/layouts/nav.ts`, `src/layouts/AppShell.tsx`, `src/layouts/Sidebar.tsx`, `src/layouts/TopBar.tsx`, `src/layouts/Breadcrumbs.tsx`, `src/layouts/UserMenu.tsx`, `src/layouts/MobileTabBar.tsx`
 - Delete: `src/layouts/DashboardLayout.tsx` (after router switched)
 - Modify: `src/router.tsx` (use `AppShell`), `src/main.tsx` (mount `<Toaster />`)
 - Test: `src/layouts/shell.test.tsx`
 
 **Interfaces:**
+
 - Consumes: primitives (Task 2), `setThemePref/getThemePref` (Task 1), `hasPermission, useSession, useLogout` from `features/auth/useAuth`, `portalLoginRoute` (Task 4 — until then, inline `'/'`; Task 4 replaces it).
 - Produces:
   - `interface NavItem { to: string; label: string; icon: LucideIcon; permission?: string; end?: boolean; badge?: 'liveCount' }`
@@ -191,12 +217,14 @@ it('breadcrumbs show section label', ...); // /admin/questions → 'Question Ban
 ### Task 4: Separate login portals + redirect fixes
 
 **Files:**
+
 - Create: `src/features/auth/portals.ts`, `src/features/auth/PortalLogin.tsx`, `src/features/auth/StudentLoginPage.tsx`, `src/features/auth/StaffLoginPage.tsx`, `src/features/auth/AdminLoginPage.tsx`
 - Delete: `src/features/auth/LoginPage.tsx`
 - Modify: `src/router.tsx` (lazy login routes), `src/components/RequireAuth.tsx` (use `portalLoginRoute`), `src/layouts/UserMenu.tsx` (sign-out target), `src/features/auth/ChangePasswordPage.tsx`, `src/components/PlaceholderPage.tsx` (404 copy)
 - Test: `src/features/auth/portals.test.tsx`; update `src/components/RequireAuth.test.tsx` if imports move
 
 **Interfaces:**
+
 - Consumes: `useLogin(role)`, `useSession`, `ROLE_HOME_ROUTE` (unchanged), primitives.
 - Produces:
   - `portalLoginRoute(role: UserRole): '/admin/login' | '/staff/login' | '/student/login'`
@@ -205,6 +233,7 @@ it('breadcrumbs show section label', ...); // /admin/questions → 'Question Ban
   - Each `*LoginPage.tsx` has a **default export** (for `React.lazy`) that renders `PortalLogin` with its own brand constant defined in that file only. `portals.ts` contains only `portalLoginRoute` — no brand table — so no portal's copy is imported by another.
 
 Brand values:
+
 - Student: heading "Welcome back", tagline "Fair exams. Calm students. Clear results.", panel indigo/violet/sky mesh gradient on `#1e1b4b`, docTitle "Student Sign In · Exam Portal".
 - Staff: heading "Staff portal", tagline "Build papers, run exams, review results.", panel teal `#0d9488` / blue `#2563eb` mesh on `#042f2e`, docTitle "Staff Sign In · Exam Portal".
 - Admin: heading "Administration", no tagline, panel solid `#0f172a` with subtle grid, docTitle "Administrator Sign In · Exam Portal".
@@ -241,11 +270,13 @@ Note: the "mentions no other portal" regex for STAFF must exclude the word "stud
 ### Task 5: Dashboards
 
 **Files:**
+
 - Modify: `src/features/admin/dashboard/AdminDashboard.tsx`, `src/features/staff/StaffDashboard.tsx`, `src/features/student/StudentDashboard.tsx`, `src/features/analytics/OverviewPanel.tsx`, `src/features/analytics/charts.tsx` (restyle only)
 - Create: `src/features/dashboard/LiveExamStrip.tsx`, `src/features/dashboard/NeedsAttention.tsx`, `src/features/student/NextExamHero.tsx`, `src/lib/countdown.ts`
 - Test: `src/features/dashboard/dashboard.test.tsx`, `src/lib/countdown.test.ts`
 
 **Interfaces:**
+
 - Consumes: existing endpoints only (`exams`, `monitoring`, `analytics.overview`, `students`, `staff`, `academics`, `studentExams`, `results`), primitives.
 - Produces:
   - `formatCountdown(msRemaining: number): string` → `'HH:MM:SS'`, clamps negatives to `'00:00:00'`, hours may exceed 24 (`'49:00:00'`).
@@ -260,6 +291,7 @@ expect(formatCountdown(3_723_000)).toBe('01:02:03');
 expect(formatCountdown(-5)).toBe('00:00:00');
 expect(formatCountdown(49 * 3_600_000)).toBe('49:00:00');
 ```
+
 ```tsx
 it('LiveExamStrip lists only LIVE exams with link to monitor tab', ...); // href '/admin/exams/7/monitor'
 it('LiveExamStrip renders nothing when none live', ...);
@@ -279,6 +311,7 @@ it('Student dashboard with no exams shows empty state', ...);
 ### Task 6: People — Students, Staff, Classes & Subjects
 
 **Files:**
+
 - Modify: `src/features/admin/students/StudentsPage.tsx`, `StudentImportDialog.tsx`, `src/features/admin/staff/StaffPage.tsx`, `StaffPermissionsDialog.tsx`, `src/features/admin/academics/AcademicsPage.tsx`
 - Test: `src/features/admin/people.test.tsx`
 
@@ -295,6 +328,7 @@ it('Student dashboard with no exams shows empty state', ...);
 ### Task 7: Question Bank
 
 **Files:**
+
 - Modify: `src/features/questions/QuestionBankPage.tsx`, `QuestionEditorDialog.tsx`, `QuestionImportDialog.tsx`
 - Test: update `src/features/questions/QuestionEditorDialog.test.tsx`; add cases to `src/features/questions/questions.test.tsx`
 
@@ -311,10 +345,12 @@ it('Student dashboard with no exams shows empty state', ...);
 ### Task 8: Examinations list + create flow
 
 **Files:**
+
 - Modify: `src/features/exams/ExamsPage.tsx`, `src/features/exams/ExamEditorPage.tsx`
 - Test: `src/features/exams/exams-list.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `DataTable`, `StatusPill`, `Tabs`.
 - Produces: `ExamEditorPage({ examId }: { examId?: string })` — when `examId` prop is given it is used; otherwise falls back to `useParams().id` (so `/exams/new` still works). On successful create, navigate to `${base}/exams/${id}/overview`; on save of an existing exam, navigate to `${base}/exams/${id}/overview`.
 
@@ -329,11 +365,13 @@ it('Student dashboard with no exams shows empty state', ...);
 ### Task 9: Exam hub
 
 **Files:**
+
 - Create: `src/features/exams/hub/hubTabs.ts`, `src/features/exams/hub/ExamHubPage.tsx`, `src/features/exams/hub/ExamHubHeader.tsx`, `src/features/exams/hub/OverviewTab.tsx`, `src/features/exams/hub/QuestionsTab.tsx`, `src/features/exams/hub/HubRedirect.tsx`
 - Modify: `src/features/exams/ExamDetailPage.tsx` (split: header actions → `ExamHubHeader`; Summary + AssignmentCard + Preview/Cancel dialogs → `OverviewTab`; blueprint card + `RecheckButton` → `QuestionsTab`; then delete `ExamDetailPage.tsx` and export moved pieces from their new files), `src/features/monitoring/ExamMonitorPage.tsx`, `src/features/results/ExamResultsPage.tsx`, `src/features/analytics/ExamAnalyticsPage.tsx` (each accepts `{ examId?: string }` prop, falling back to `useParams().examId`; remove their own back-links/page headers when rendered inside the hub via `embedded?: boolean` prop), `src/router.tsx`
 - Test: `src/features/exams/hub/hub.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `ExamEditorPage({ examId })` (Task 8), `SebPanel({ examId, requireSeb })` (unchanged), `Tabs`, `StatusPill`, exam detail query used by today's `ExamDetailPage`.
 - Produces:
   - `type HubTab = 'overview' | 'questions' | 'settings' | 'seb' | 'monitor' | 'results' | 'analytics'`
@@ -343,15 +381,15 @@ it('Student dashboard with no exams shows empty state', ...);
 
 Tab visibility (mirrors today's `ExamDetailPage`, `MonitoringPage`, `ResultsPage`):
 
-| Tab | Shown when |
-|---|---|
-| overview | always |
+| Tab       | Shown when                                                                    |
+| --------- | ----------------------------------------------------------------------------- |
+| overview  | always                                                                        |
 | questions | always (read-only blueprint; Recheck button when status ∈ {DRAFT, PUBLISHED}) |
-| settings | status = DRAFT and `can('exam.edit')` |
-| seb | status ∈ {DRAFT, PUBLISHED} and `can('exam.seb_config')` |
-| monitor | status ∈ {PUBLISHED, LIVE} and `can('exam.monitor')` |
-| results | status ∉ {DRAFT, CANCELLED} and `can('result.view')` |
-| analytics | status ∉ {DRAFT, CANCELLED} and `can('result.view')` |
+| settings  | status = DRAFT and `can('exam.edit')`                                         |
+| seb       | status ∈ {DRAFT, PUBLISHED} and `can('exam.seb_config')`                      |
+| monitor   | status ∈ {PUBLISHED, LIVE} and `can('exam.monitor')`                          |
+| results   | status ∉ {DRAFT, CANCELLED} and `can('result.view')`                          |
+| analytics | status ∉ {DRAFT, CANCELLED} and `can('result.view')`                          |
 
 Header actions keep today's exact conditions: Edit (→ settings tab) when DRAFT && `exam.edit`; Preview paper always; Publish when DRAFT && `exam.publish`; Cancel when status ∈ {DRAFT, PUBLISHED} && role ADMIN; Delete when DRAFT && role ADMIN. Add "Open monitor" (→ monitor tab) when that tab is visible and status = LIVE.
 
@@ -359,13 +397,37 @@ Header actions keep today's exact conditions: Edit (→ settings tab) when DRAFT
 
 ```ts
 const all = () => true;
-expect(visibleHubTabs({ status: 'DRAFT' }, all)).toEqual(['overview','questions','settings','seb']);
-expect(visibleHubTabs({ status: 'PUBLISHED' }, all)).toEqual(['overview','questions','seb','monitor','results','analytics']);
-expect(visibleHubTabs({ status: 'LIVE' }, all)).toEqual(['overview','questions','monitor','results','analytics']);
-expect(visibleHubTabs({ status: 'CLOSED' }, all)).toEqual(['overview','questions','results','analytics']);
-expect(visibleHubTabs({ status: 'CANCELLED' }, all)).toEqual(['overview','questions']);
-expect(visibleHubTabs({ status: 'LIVE' }, p => p !== 'exam.monitor')).not.toContain('monitor');
+expect(visibleHubTabs({ status: 'DRAFT' }, all)).toEqual([
+  'overview',
+  'questions',
+  'settings',
+  'seb',
+]);
+expect(visibleHubTabs({ status: 'PUBLISHED' }, all)).toEqual([
+  'overview',
+  'questions',
+  'seb',
+  'monitor',
+  'results',
+  'analytics',
+]);
+expect(visibleHubTabs({ status: 'LIVE' }, all)).toEqual([
+  'overview',
+  'questions',
+  'monitor',
+  'results',
+  'analytics',
+]);
+expect(visibleHubTabs({ status: 'CLOSED' }, all)).toEqual([
+  'overview',
+  'questions',
+  'results',
+  'analytics',
+]);
+expect(visibleHubTabs({ status: 'CANCELLED' }, all)).toEqual(['overview', 'questions']);
+expect(visibleHubTabs({ status: 'LIVE' }, (p) => p !== 'exam.monitor')).not.toContain('monitor');
 ```
+
 ```tsx
 it('unknown tab redirects to overview', ...);           // /admin/exams/5/foo → /admin/exams/5/overview
 it('not-permitted tab redirects to overview', ...);     // LIVE exam at /admin/exams/5/settings → overview
@@ -387,6 +449,7 @@ it('header shows Publish only for DRAFT with exam.publish', ...);
 ### Task 10: Monitoring list, Security Events, System
 
 **Files:**
+
 - Modify: `src/features/monitoring/MonitoringPage.tsx`, `SessionDrawer.tsx`, `SecurityEventsPage.tsx`, `ExamMonitorPage.tsx` (visual only), `src/features/admin/system/SystemPage.tsx`
 - Test: update `monitoring-ui.test.tsx`, `system-ui.test.tsx`
 
@@ -403,10 +466,12 @@ it('header shows Publish only for DRAFT with exam.publish', ...);
 ### Task 11: Results & Analytics (staff/admin) and student area
 
 **Files:**
+
 - Modify: `src/features/results/ResultsPage.tsx`, `ReviewList.tsx`, `SessionResultDialog.tsx`, `src/features/analytics/ExportMenu.tsx`, `src/features/student/{StudentExamsPage,ExamInstructionsPage,SubmissionPage,StudentResultsPages,StudentProgressPages}.tsx`, `src/router.tsx`, `src/components/PlaceholderPage.tsx` (Profile placeholder restyle)
 - Test: update `results-ui.test.tsx`; add `src/features/student/student-ui.test.tsx`
 
 **Interfaces:**
+
 - Consumes: primitives, `formatCountdown` (Task 5).
 - Produces: route `/student/results` renders tabs `Results` / `Progress` synced to `?tab=progress`; `/student/progress` → `<Navigate to="/student/results?tab=progress" replace />`. Leaderboard stays at `/student/leaderboard/:examId`, linked from result detail (no nav item).
 
@@ -421,6 +486,7 @@ it('header shows Publish only for DRAFT with exam.publish', ...);
 ### Task 12: Exam runner restyle, SEB check, change password, 404
 
 **Files:**
+
 - Modify: `src/features/exam-runner/ExamRunner.tsx` (markup/classes only), `src/features/seb/SebCheckPage.tsx`, `src/features/auth/ChangePasswordPage.tsx`, `src/components/PlaceholderPage.tsx`, `src/styles/index.css` (runner header tokens: `--color-exam-header` may move to `#1e1b4b`; palette tokens untouched)
 - Test: existing `ExamRunner.test.tsx`, `runner-logic.test.ts`, `signals.test.ts` unchanged; add `src/styles/palette.test.ts`
 
@@ -437,11 +503,13 @@ it('header shows Publish only for DRAFT with exam.publish', ...);
 ### Task 13: Command palette
 
 **Files:**
+
 - Create: `src/features/command/CommandPalette.tsx`, `src/features/command/useCommandHotkey.ts`
 - Modify: `src/layouts/TopBar.tsx` (trigger), `src/layouts/AppShell.tsx` (mount)
 - Test: `src/features/command/command.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `filterNav`, nav arrays (Task 3), existing list endpoints `exams.list`, `students.list`, `questions.list` (whatever their current names in `lib/endpoints.ts` are), `hasPermission`.
 - Produces: `CommandPalette({ portal, nav })`; `useCommandHotkey(onOpen: () => void)` — Ctrl+K / ⌘K, ignored while focus is in an input/textarea/contenteditable unless palette already open.
 
@@ -456,6 +524,7 @@ it('header shows Publish only for DRAFT with exam.publish', ...);
 ### Task 14: Final pass — dark mode, a11y, e2e
 
 **Files:**
+
 - Modify: any page with hard-coded colours (`grep -rnE "#[0-9a-fA-F]{6}|bg-white|text-black" src --include=*.tsx` outside runner → replace with tokens)
 - Modify: `e2e/smoke.spec.ts` (update selectors for new login/shell)
 - Modify: `docs/01-architecture.md` §4 only if it describes the old layout (one-paragraph update)

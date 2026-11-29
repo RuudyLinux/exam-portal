@@ -180,6 +180,8 @@ const ROUTES: Route[] = [
   // system
   { method: 'GET', path: '/system/health', adminOnly: false, perm: 'system.health' },
   { method: 'GET', path: '/system/network', adminOnly: true },
+  { method: 'GET', path: '/system/settings/publication', adminOnly: true },
+  { method: 'PUT', path: '/system/settings/publication', adminOnly: true },
   { method: 'GET', path: '/system/backups', adminOnly: true },
   { method: 'GET', path: `/system/backups/${NOPE}/download`, adminOnly: true },
   { method: 'POST', path: `/system/backups/${NOPE}/restore`, adminOnly: true },

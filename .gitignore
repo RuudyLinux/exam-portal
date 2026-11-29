@@ -30,3 +30,8 @@ npm-debug.log*
 pnpm-debug.log*
 
 .superpowers/
+
+backups-local/
+
+# k6 load-run sessions: live, signed session cookies
+scripts/load/sessions.json

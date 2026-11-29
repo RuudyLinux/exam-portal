@@ -79,10 +79,12 @@ export function SecurityEventsPage() {
   });
   const total = list.data?.meta.total ?? 0;
   const canReview = hasPermission(user, 'security.review');
-  const reset = <T,>(set: (v: T) => void) => (v: T) => {
-    set(v);
-    setPage(1);
-  };
+  const reset =
+    <T,>(set: (v: T) => void) =>
+    (v: T) => {
+      set(v);
+      setPage(1);
+    };
 
   const columns: Column<SecurityEventRow>[] = [
     {
@@ -102,7 +104,11 @@ export function SecurityEventsPage() {
                 : 'Reported by the student’s browser, which they control'
             }
           >
-            {e.source === 'SERVER' ? <Server className="h-3 w-3" /> : <Monitor className="h-3 w-3" />}
+            {e.source === 'SERVER' ? (
+              <Server className="h-3 w-3" />
+            ) : (
+              <Monitor className="h-3 w-3" />
+            )}
             {e.source === 'SERVER' ? 'detected by the server' : 'reported by the browser'}
           </span>
         </div>

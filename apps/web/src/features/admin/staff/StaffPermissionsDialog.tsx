@@ -77,46 +77,46 @@ export function StaffPermissionsDialog({
         </>
       }
     >
-          {message ? (
-            <div className="mb-4">
-              <Alert tone="danger">{message}</Alert>
-            </div>
-          ) : null}
+      {message ? (
+        <div className="mb-4">
+          <Alert tone="danger">{message}</Alert>
+        </div>
+      ) : null}
 
-          {catalog.isLoading || current.isLoading ? (
-            <p className="text-ink-muted text-sm">Loading permissions…</p>
-          ) : (
-            <div className="flex flex-col gap-5">
-              {[...byModule.entries()].map(([module, permissions]) => (
-                <section key={module}>
-                  <h3 className="text-ink-muted mb-2 text-xs font-semibold tracking-wide uppercase">
-                    {module}
-                  </h3>
-                  <div className="flex flex-col gap-1.5">
-                    {permissions.map((permission) => (
-                      <label
-                        key={permission.code}
-                        className="rounded-control hover:bg-surface-muted flex cursor-pointer items-start gap-2.5 px-2 py-1.5"
-                      >
-                        <input
-                          type="checkbox"
-                          className="accent-brand mt-0.5 h-4 w-4"
-                          checked={selected.has(permission.code)}
-                          onChange={() => toggle(permission.code)}
-                        />
-                        <span>
-                          <span className="text-ink block text-sm">{permission.label}</span>
-                          <span className="text-ink-subtle block font-mono text-xs">
-                            {permission.code}
-                          </span>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </section>
-              ))}
-            </div>
-          )}
+      {catalog.isLoading || current.isLoading ? (
+        <p className="text-ink-muted text-sm">Loading permissions…</p>
+      ) : (
+        <div className="flex flex-col gap-5">
+          {[...byModule.entries()].map(([module, permissions]) => (
+            <section key={module}>
+              <h3 className="text-ink-muted mb-2 text-xs font-semibold tracking-wide uppercase">
+                {module}
+              </h3>
+              <div className="flex flex-col gap-1.5">
+                {permissions.map((permission) => (
+                  <label
+                    key={permission.code}
+                    className="rounded-control hover:bg-surface-muted flex cursor-pointer items-start gap-2.5 px-2 py-1.5"
+                  >
+                    <input
+                      type="checkbox"
+                      className="accent-brand mt-0.5 h-4 w-4"
+                      checked={selected.has(permission.code)}
+                      onChange={() => toggle(permission.code)}
+                    />
+                    <span>
+                      <span className="text-ink block text-sm">{permission.label}</span>
+                      <span className="text-ink-subtle block font-mono text-xs">
+                        {permission.code}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
     </Dialog>
   );
 }

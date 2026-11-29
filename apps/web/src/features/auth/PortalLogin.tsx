@@ -107,7 +107,13 @@ export function PortalLogin({ role, brand }: { role: UserRole; brand: PortalBran
       >
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur">
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5">
+            <svg
+              viewBox="0 0 24 24"
+              className="h-4 w-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+            >
               <path d="M4 7l8-4 8 4-8 4-8-4z" strokeLinejoin="round" />
               <path d="M4 12l8 4 8-4M4 17l8 4 8-4" strokeLinejoin="round" />
             </svg>
@@ -133,8 +139,19 @@ export function PortalLogin({ role, brand }: { role: UserRole; brand: PortalBran
         <div className="w-full max-w-sm">
           <div className="mb-8">
             <div className="mb-6 flex items-center gap-2.5 md:hidden">
-              <span className={cn('inline-flex h-9 w-9 items-center justify-center rounded-xl text-white', brand.panelClass)}>
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <span
+                className={cn(
+                  'inline-flex h-9 w-9 items-center justify-center rounded-xl text-white',
+                  brand.panelClass,
+                )}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                >
                   <path d="M4 7l8-4 8 4-8 4-8-4z" strokeLinejoin="round" />
                   <path d="M4 12l8 4 8-4M4 17l8 4 8-4" strokeLinejoin="round" />
                 </svg>
@@ -144,8 +161,12 @@ export function PortalLogin({ role, brand }: { role: UserRole; brand: PortalBran
             <p className="text-ink-subtle text-xs font-semibold tracking-wider uppercase">
               {brand.eyebrow}
             </p>
-            <h1 className="text-ink mt-1 text-3xl font-extrabold tracking-tight">{brand.heading}</h1>
-            <p className="text-ink-muted mt-2 text-sm">Sign in with the account your institution gave you.</p>
+            <h1 className="text-ink mt-1 text-3xl font-extrabold tracking-tight">
+              {brand.heading}
+            </h1>
+            <p className="text-ink-muted mt-2 text-sm">
+              Sign in with the account your institution gave you.
+            </p>
           </div>
 
           <form onSubmit={onSubmit} className="flex flex-col gap-4">
@@ -196,8 +217,8 @@ export function PortalLogin({ role, brand }: { role: UserRole; brand: PortalBran
           </form>
 
           <p className="text-ink-subtle mt-8 text-xs leading-relaxed">
-            Forgotten your password? Contact your examinations office — passwords cannot be reset
-            by email on this system.
+            Forgotten your password? Contact your examinations office — passwords cannot be reset by
+            email on this system.
           </p>
         </div>
       </section>
